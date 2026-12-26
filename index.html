@@ -48,6 +48,11 @@ dialog .acts{position:static;background:none;padding:14px 0 4px}
 /* Netlify's free plan puts a badge in the bottom right corner. Keeps the buttons clear of it. */
 body:has(#nl-badge-frame) .acts{padding-bottom:68px}
 @media(max-width:859px){body:has(#nl-badge-frame) .door{width:min(100%,max(250px,calc(100dvh - 488px)))}}
+.safe{position:relative;width:min(100%,340px);margin:0 auto 8px;border-radius:12px;overflow:hidden;line-height:0}.safe img,.res .safe img{width:100%;margin:0;border-radius:0;display:block}.safe i{position:absolute;background-image:url(safefull.jpg)}.safe i.new{animation:gleam 1.1s ease-out 2}@keyframes gleam{0%{opacity:0;filter:brightness(3)}60%{opacity:1;filter:brightness(1.8)}100%{filter:none}}
+.tr{flex:none;width:56px;height:56px;background:url(treasures.png) 0 0/400% 300%}.tr.off{filter:brightness(0);opacity:.45}
+.found{display:flex;align-items:center;gap:10px;width:100%;margin:8px 0;padding:6px 12px 6px 8px;border:2px solid #33e673;border-radius:12px;background:#2a0f10;color:var(--cream);font-size:14px;text-align:left;line-height:1.3}.found strong{display:block;font-size:17px;color:#5fec92}
+.chest{grid-column:1/-1;width:100%;min-height:46px;border:2px solid #b8842f;border-radius:9px;background:#2a0f10;color:var(--brass);font-weight:700;font-size:15px;margin-bottom:8px}
+.goals{list-style:none;margin:10px 0 0;padding:0}.goals li{display:flex;align-items:center;gap:10px;border-top:1px solid #74484a;padding:6px 0;font-size:14px;line-height:1.3}.goals span{flex:1}.goals b{display:block;font-size:16px}.goals .got b{color:var(--brass)}.goals em{font-style:normal;font-weight:700;font-size:13px;color:#5fec92}
 .daily{flex:1;align-self:stretch;width:100%;min-height:70px;padding:8px 12px;margin-bottom:4px;border-radius:9px;border:2px solid var(--brass);background:#2a0f10;color:var(--cream);font-size:14px;line-height:1.3}.daily b,.res .daily b{display:block;font-size:19px;line-height:1.3;color:var(--brass)}.res .daily{margin-top:12px}
 dialog pre{font:16px/1.35 system-ui,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere;margin:0;padding:12px;border-radius:9px;background:#0004;user-select:text;-webkit-user-select:text}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
@@ -104,15 +109,42 @@ const dayName=t=>new Date(t+'T12:00').toLocaleDateString('en-GB',{day:'numeric',
 function freshDay(t){const n=newGame(LK.dailySeed(...t.split('-').map(Number)));n.id='daily-'+t;n.daily=t;return n}
 // A small picture of the board that hides the dice and the scores.
 function shareText(s){
-  const cells=s.board.split(' ').map(x=>{const [code,p]=x.split(':');return {cat:/^\ds$/.test(code)?'face':code,pts:parseInt(p),t:p.endsWith('T')}});
+  const cells=cellsOf(s);
   const box=c=>c.cat==='X'?'❌':c.cat==='DB'?'⬜':AMBER.has(c.cat)?'🟧':'🟦',bolt=l=>{const c=LINES[l].map(i=>cells[i]);return c.some(x=>x.cat==='X')?'🔴':LK.bonus(c)?'🟡':'⚫'};
   return `Locksmith Daily Vault, ${dayName(s.daily)}\n🔓 ${s.total}, ${G.rank(s.total)}\n\n${['R1','R2','R3'].map(l=>LINES[l].map(i=>box(cells[i])).join('')+bolt(l)).join('\n')}\n${['CA','CB','CC'].map(bolt).join('')}\n\n${SITE}`}
+// ---- Treasures: each goal, once met, puts one in the vault for good. They're worked out from past scores, so nothing extra is saved.
+// `b` is the finished board: its cells, its line bonuses and the total.
+const count=(b,name)=>b.won.filter(x=>x.name===name).length,hasAll=(b,...c)=>c.every(k=>b.cells.some(x=>x.cat===k));
+const TREASURES=[
+  ['Old coin','Open your first vault',()=>true],
+  ['Pocket watch','Finish a Daily Vault',(b,s)=>!!s.daily],
+  ['Gold padlock','Win all six bolts in one game',b=>b.won.length===6],
+  ['Medal','Score 380 or more',b=>b.total>=380],
+  ['Golden key','Win two Golden Keys in one game',b=>count(b,'Golden Key')>=2],
+  ['Amber','Use all five amber scores in one game',b=>hasAll(b,'SS','LS','LO','HI','LP')],
+  ['Ruby','Have a Lockout on your finished board',b=>hasAll(b,'LK')],
+  ['Hourglass','Finish seven Daily Vaults, on any days',null],
+  ['Emerald','Win three Escalations in one game',b=>count(b,'Escalation')>=3],
+  ['Diamond','Fill all nine cells without a Deadbolt or a Jam',b=>b.cells.length===9&&!b.cells.some(x=>x.cat==='DB'||x.cat==='X')],
+  ['Pearls','Win three Vault Matches in one game',b=>count(b,'Vault Match')>=3],
+  ['Crown','Score 500 or more',b=>b.total>=500]];
+const cellsOf=s=>(s.board||'').split(' ').filter(Boolean).map(x=>{const [c,p]=x.split(':'),code=c==='CH'?'LP':c;return {cat:/^\ds$/.test(code)?'face':code,code,pts:parseInt(p),t:p.endsWith('T')}});
+function boardOf(s){const cells=cellsOf(s);return {cells,total:s.total,won:cells.length===9?Object.values(LINES).map(l=>LK.bonus(l.map(i=>cells[i]))).filter(Boolean):[]}}
+const days=list=>new Set(list.map(s=>s.daily).filter(Boolean)).size;
+function treasuresFrom(list){const got=new Set();
+  for(const s of list){const b=boardOf(s);TREASURES.forEach(([,,met],i)=>{if(met?.(b,s))got.add(i)})}
+  if(days(list)>=7)got.add(7);return got}
+// The open safe. Each treasure has its own place, shown from the picture of the full safe once it's been earned.
+const COL=[27.9,41.35,55.3,69.6,84],ROW=[[13.5,36.2],[37.5,58.9],[59.8,82.5]];
+function safe(got,fresh=new Set()){return `<div class="safe" role="img" aria-label="The safe open, with gold and ${got.size} of 12 treasures"><img src="safe.jpg" alt="">${[...got].map(i=>{const x=COL[i%4],w=COL[i%4+1]-x,[y,z]=ROW[i>>2];return `<i${fresh.has(i)?' class="new"':''} style="left:${x}%;top:${y}%;width:${w}%;height:${z-y}%;background-position:${x/(100-w)*100}% ${y/(100-z+y)*100}%;background-size:${1e4/w}% ${1e4/(z-y)}%"></i>`}).join('')}</div>`}
+const icon=(i,off)=>`<i class="tr${off?' off':''}" style="background-position:${i%4*100/3}% ${(i>>2)*50}%" aria-hidden="true"></i>`;
+function newTreasures(){const before=treasuresFrom(scores.filter(x=>x.id!==g.id));return new Set([...treasuresFrom(scores)].filter(i=>!before.has(i)))}
 function dailyCard(){
   const s=played(today()),on=day?.daily===today()&&!untouched(day);
   return s?`<button class="daily" data-a="daily"><b>Daily Vault: ${s.total}</b>Tap to share. A new vault opens tomorrow.</button>`
     :`<button class="daily" data-a="daily"><b>${on?'Continue the':'Play the'} Daily Vault</b>${dayName(today())}. Same dice for everyone, one try.</button>`}
 const real=()=>{const x=aside||g;return x.daily?park:x},want=()=>step<0?null:LESSON[step],wantDie=i=>want()?.[1]==='die'&&want()[2].includes(i)&&!g.held.includes(i);
-function lessonAllows(a,n){const w=want();return !w||['skip','next','menu','rules','close','scores'].includes(a)||(a==='die'?wantDie(+n):w[1]===a&&(a==='more'||w[2]===undefined||String(w[2])===n))}
+function lessonAllows(a,n){const w=want();return !w||['skip','next','menu','rules','close','scores','treasures'].includes(a)||(a==='die'?wantDie(+n):w[1]===a&&(a==='more'||w[2]===undefined||String(w[2])===n))}
 function leaveLesson(){g=aside;aside=null;step=-1;ui={};shown=null}
 
 // ---- Saving: on this device at once, and with the page so other devices see it.
@@ -226,12 +258,12 @@ function ending(s){
     +(top?row(`Best line: ${top.l[0]==='R'?'Row':'Column'} ${top.l[1]}, ${top.name} +${top.pts}`):'')}
 function draw(){
   const f=document.activeElement?.dataset?.a&&app.contains(document.activeElement)?`[data-a="${document.activeElement.dataset.a}"]`+(document.activeElement.dataset.n!=null?`[data-n="${document.activeElement.dataset.n}"]`:''):'';
-  const cells=preview(),s=G.score(g),done=g.phase==='done';now={};tipped=tip();marked=done?[]:step>=0?(want()[1]==='cell'?[want()[2]]:LINES[want()[2]]||[]):[suggested()];
+  const cells=preview(),s=G.score(g),done=g.phase==='done',found=done?newTreasures():null;now={};tipped=tip();marked=done?[]:step>=0?(want()[1]==='cell'?[want()[2]]:LINES[want()[2]]||[]):[suggested()];
   app.innerHTML=`<header><button data-a="menu">${g.daily&&step<0?'Back':'New'}</button><div>Turn<b>${g.turn}/9</b></div><div>Roll<b>${g.rolls}/${g.phase==='over'?R.tokenRolls:R.rolls}</b></div><div>Tokens<b>${g.tokens}</b></div><div>Score<b>${s.cells+s.lines}</b></div><button data-a="scores">Scores</button><button data-a="rules">Rules</button></header>
-  ${done?`<div class="res side"><div><img src="open.jpg" alt="The safe open, full of gold"><b>${s.total}</b><b>${G.rank(s.total)}</b><p>Cells ${s.cells}, line bonuses ${s.lines}, unused tokens ${s.tokens}</p>${ending(s)}${g.daily?`<p>Daily Vault, ${dayName(g.daily)}.</p>`:played(today())?'':dailyCard()}</div></div>`:''}
+  ${done?`<div class="res side"><div>${safe(treasuresFrom(scores),found)}<b>${s.total}</b><b>${G.rank(s.total)}</b>${[...found].map(i=>`<button class="found" data-a="treasures">${icon(i)}<span><strong>New treasure: ${TREASURES[i][0]}</strong>${TREASURES[i][1]}</span></button>`).join('')}<p>Cells ${s.cells}, line bonuses ${s.lines}, unused tokens ${s.tokens}</p>${ending(s)}${g.daily?`<p>Daily Vault, ${dayName(g.daily)}.</p>`:played(today())?'':dailyCard()}</div></div>`:''}
   <div class="door">${[0,1,2].map(r=>[0,1,2].map(c=>cellHTML(cells[r*3+c],r*3+c)).join('')+lampHTML('R'+(r+1),cells)).join('')}${['CA','CB','CC'].map(l=>lampHTML(l,cells)).join('')}</div>
   ${done?'':`<div class="side"><p id="hint" aria-live="polite"${tipped?' class="tip"':''}>${tipped?tipped.text:hint()}</p>${step>=0&&g.phase==='full'?'':`<div class="tray">${step<0&&!g.daily&&untouched(g)?dailyCard():g.dice.map(dieHTML).join('')}</div>`}${card(g.cells)}
-  <div class="picks">${ui.mode?'':G.choices(g).map(c=>`<button class="pick${want()?.[1]==='pick'&&want()[2]===c.code?' tipat':''}${AMBER.has(c.cat)?' am':c.cat==='DB'||c.cat==='X'?' sp':''}${ui.pick===c.code?' on':''}" data-a="pick" data-n="${c.code}"${(c.cat==='DB'&&tipped?.act==='deadbolt')?' data-tip':''} aria-pressed="${ui.pick===c.code}"><b>${c.code} ${c.pts}</b>${NAMES[c.cat]}</button>`).join('')}</div></div>`}
+  <div class="picks">${step<0&&!g.daily&&untouched(g)&&scores.length?`<button class="chest" data-a="treasures">Your treasures: ${treasuresFrom(scores).size} of 12</button>`:ui.mode?'':G.choices(g).map(c=>`<button class="pick${want()?.[1]==='pick'&&want()[2]===c.code?' tipat':''}${AMBER.has(c.cat)?' am':c.cat==='DB'||c.cat==='X'?' sp':''}${ui.pick===c.code?' on':''}" data-a="pick" data-n="${c.code}"${(c.cat==='DB'&&tipped?.act==='deadbolt')?' data-tip':''} aria-pressed="${ui.pick===c.code}"><b>${c.code} ${c.pts}</b>${NAMES[c.cat]}</button>`).join('')}</div></div>`}
   <div class="acts">${acts()}</div>`;
   shown=now;rolling=[];if(f)app.querySelector(f)?.focus({preventScroll:true})}
 
@@ -264,8 +296,10 @@ const DO={
   menu(){if(step>=0)return leaveLesson();if(g.daily)return DO.leave();if(g.phase==='done'||(g.phase==='ready'&&g.turn===1))return DO.new();
     say(`<h2>Start a new game?</h2><p>The game in progress will be lost.</p>${played(today())?'':`<p>The Daily Vault is separate, so playing it keeps this game.</p>${dailyCard()}`}<div class="acts">${btn('close','Keep playing')}${btn('new','New game',{m:1})}</div>`)},
   close(){dlg.close()},
+  treasures(){const got=treasuresFrom(scores),d=days(scores);
+    say(`<h2>Your treasures</h2><p>${got.size===12?'You have all 12. The vault is complete!':`${got.size} of 12. Each goal you meet adds a treasure to your vault for good.`}</p>${safe(got)}<ul class="goals">${TREASURES.map(([name,goal],i)=>`<li class="${got.has(i)?'got':''}">${icon(i,!got.has(i))}<span><b>${name}</b>${goal}${i===7&&!got.has(7)?` (${d} so far)`:''}</span>${got.has(i)?'<em>Earned</em>':''}</li>`).join('')}</ul><div class="acts">${btn('close','Done',{m:1})}</div>`)},
   scores(){const n=scores.length,t=scores.map(s=>s.total);
-    say(`<h2>Past scores</h2>${n?`<p>${n} played. Average ${Math.round(t.reduce((a,b)=>a+b)/n)}, best ${Math.max(...t)}.</p>${scores.slice(0,60).map(s=>`<div class="past"><b>${esc(s.total)}</b><span>${G.rank(s.total)}${s.daily?', Daily Vault':''}<br>Cells ${esc(s.cells)}, lines ${esc(s.lines)}, tokens ${esc(s.tokens)}</span><small>${esc(new Date(s.when).toLocaleDateString(undefined,{day:'numeric',month:'short'}))}</small></div>`).join('')}`:'<p>Finish a game and it will show here.</p>'}<div class="acts">${btn('close','Done',{m:1})}</div>`)},
+    say(`<h2>Past scores</h2><button class="chest" data-a="treasures">Your treasures: ${treasuresFrom(scores).size} of 12</button>${n?`<p>${n} played. Average ${Math.round(t.reduce((a,b)=>a+b)/n)}, best ${Math.max(...t)}.</p>${scores.slice(0,60).map(s=>`<div class="past"><b>${esc(s.total)}</b><span>${G.rank(s.total)}${s.daily?', Daily Vault':''}<br>Cells ${esc(s.cells)}, lines ${esc(s.lines)}, tokens ${esc(s.tokens)}</span><small>${esc(new Date(s.when).toLocaleDateString(undefined,{day:'numeric',month:'short'}))}</small></div>`).join('')}`:'<p>Finish a game and it will show here.</p>'}<div class="acts">${btn('close','Done',{m:1})}</div>`)},
   rules(){const d=a=>'<dl>'+a.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('')+'</dl>';
     say(`<h2>How to play</h2>${step<0?`<div class="acts">${btn('fromrules','Play the first lesson')}</div>`:''}<p>Each turn, roll up to three times, holding any dice you like. Then put one score in one empty cell. After nine turns the vault opens.</p><p><strong>Tumble:</strong> once a turn, from Roll 2, turn one die up or down by one. A 1 can turn down to a 6, and a 6 up to a 1. That turn's score is halved, rounded down.</p><p><strong>Tips:</strong> the Tumble button glows after your last roll if a Tumble is likely to gain points. The token button glows when, on average, a token would gain more than its 10 points. When nothing fits, the Deadbolt glows if you still have it.</p>
     <p>The strip under the dice lists every score. Each can be used once, and is crossed off when it has been.</p><h3>Blue scores, once each</h3>${d([['1s–6s','Pick one face, once per game: matching dice × 2, up to 40. After that, all of 1s to 6s are used up.'],['3K','Three of a kind: total of all dice'],['4K','Four of a kind: total of all dice + 10'],['FH','Full house: 25'],['LK','Lockout, five of a kind: 50']])}
@@ -275,6 +309,7 @@ const DO={
     <h3>Deadbolt and Jam</h3><p>The Deadbolt scores 0 and can be placed once. It matches either colour and counts as 20 for the Golden Key. Escalation then uses the other two cells and earns 20.</p><p>If nothing fits, you can place a Jam. It scores 0 and stops every bonus on its row and column.</p>
     <h3>Security Tokens</h3><p>Between turns, or when the board is full, spend a token to try to improve a filled cell. Roll all five dice, hold any you like, then roll once more if you want to. No Tumble. You can only replace the cell with a higher score, and you may keep the old one. Each unused token is worth 10.</p>
     <h3>Daily Vault</h3><p>One game a day, with the same dice for everyone. If you and a friend roll the same dice again on the same roll, you both see the same numbers. You get one try, and can stop and come back until midnight. Share your board afterwards: it shows your colours and bonuses, but not your dice.</p>
+    <h3>Treasures</h3><p>There are 12 goals, such as winning all six bolts in one game. Each one you meet adds a treasure to your vault for good. See them all under Scores.</p>
     <h3>Ranks</h3>${d([['460+','Master Locksmith'],['380+','Safecracker'],['300+','Tumbler']])}<div class="acts">${btn('close','Done',{m:1})}</div>`)}
 };
 let sharing=null;
