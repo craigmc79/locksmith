@@ -53,6 +53,13 @@ body:has(#nl-badge-frame) .acts{padding-bottom:68px}
 .found{display:flex;align-items:center;gap:10px;width:100%;margin:8px 0;padding:6px 12px 6px 8px;border:2px solid #33e673;border-radius:12px;background:#2a0f10;color:var(--cream);font-size:14px;text-align:left;line-height:1.3}.found strong{display:block;font-size:17px;color:#5fec92}
 .chest{grid-column:1/-1;width:100%;min-height:46px;border:2px solid #b8842f;border-radius:9px;background:#2a0f10;color:var(--brass);font-weight:700;font-size:15px;margin-bottom:8px}
 .goals{list-style:none;margin:10px 0 0;padding:0}.goals li{display:flex;align-items:center;gap:10px;border-top:1px solid #74484a;padding:6px 0;font-size:14px;line-height:1.3}.goals span{flex:1}.goals b{display:block;font-size:16px}.goals .got b{color:var(--brass)}.goals em{font-style:normal;font-weight:700;font-size:13px;color:#5fec92}
+.parts{display:flex;gap:8px;margin:8px 0}.parts span{flex:1;background:#4a1417;border-radius:12px;padding:5px;font-size:13px;line-height:1.3}.res .parts b{display:block;font-size:19px;line-height:1.2;color:inherit}
+.res .stamp{display:table;margin:14px auto 12px;padding:7px 18px;border-radius:10px;background:linear-gradient(#ffe099,#f0bd61,#bd7d29);outline:1px solid #2a0c0880;outline-offset:-4px;color:var(--ink);font-size:23px;transform:rotate(-3deg)}
+/* While the score counts up, the rest waits. Then the rank is stamped on. */
+.counting .late,.counting .stamp{visibility:hidden}.counting .safe i.new{visibility:hidden;animation:none}.landed .stamp{animation:stamp .15s ease-in}.landed .late{animation:late .7s}
+@keyframes stamp{0%{opacity:0;transform:rotate(-3deg) scale(2.4)}}@keyframes late{0%,50%{opacity:0}}
+.pic{display:flex;align-items:center;gap:4px;margin:6px 0 8px}.pic svg{flex:none;width:26px;height:26px}.pic .dim{opacity:.35}.pic b{margin-left:4px;font-size:16px;color:#ffd98d;white-space:nowrap}
+.mini{width:54px;height:54px;background:url(plates.jpg) 0 0/500% 100%;border-radius:4px;color:var(--ink);display:grid;place-content:center;text-align:center;font:400 11px/1.1 Bevan,Rockwell,serif}.mini b,.pic .mini b{margin:0;color:inherit;font-size:16px;line-height:1.1}
 .daily{flex:1;align-self:stretch;width:100%;min-height:70px;padding:8px 12px;margin-bottom:4px;border-radius:9px;border:2px solid var(--brass);background:#2a0f10;color:var(--cream);font-size:14px;line-height:1.3}.daily b,.res .daily b{display:block;font-size:19px;line-height:1.3;color:var(--brass)}.res .daily{margin-top:12px}
 dialog pre{font:16px/1.35 system-ui,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere;margin:0;padding:12px;border-radius:9px;background:#0004;user-select:text;-webkit-user-select:text}
 @media(min-width:860px){.res~.acts{background:linear-gradient(transparent,#1d0c0e 22%)}}
@@ -195,9 +202,17 @@ function lampHTML(l,cells){
   const say={off:'no bonus yet',one:'one cell left, up to '+s.pts,won:s.name+', '+s.pts,none:'no bonus',jam:'jammed'}[s.state];
   return `<div class="lamp ${s.state}${isNew?' new':''}" role="img" aria-label="${n}: ${say}" title="${n}: ${say}"><i></i>${t}</div>`}
 let now={},tipped=null,marked=[];
+const dieSVG=(v,c='')=>`<svg viewBox="0 0 60 60" aria-hidden="true"${c}><rect width="60" height="60" rx="13" fill="#d9c9a6"/><rect x="2" y="1" width="56" height="55" rx="12" fill="#f8efd9"/>${SPOT[v].map(s=>`<circle cx="${15+s%3*15}" cy="${14+Math.floor(s/3)*15}" r="${v===1?7.5:5.6}" fill="#2a0c08"/>`).join('')}</svg>`;
+// Pictures for the rules, the same as the iPhone version. The points come from the real scoring. `n` is how many dice count.
+const EXAMPLES={'5s':[[5,5,5,2,1],3],'3K':[[6,6,6,4,2]],'4K':[[4,4,4,4,3]],FH:[[3,3,3,5,5]],LK:[[2,2,2,2,2]],SS:[[2,3,4,5,5],4],LS:[[2,3,4,5,6]],LO:[[1,1,2,2,3]],HI:[[4,5,5,6,6]],LP:[[1,3,4,6,6]]};
+const example=code=>LK.options(EXAMPLES[code][0]).find(c=>c.code===code);
+function dicePic(code){const [dice,n=5]=EXAMPLES[code],{pts}=example(code);
+  return `<div class="pic" role="img" aria-label="For example, ${dice.join(', ')} scores ${pts}">${dice.map((v,i)=>dieSVG(v,i<n?'':' class="dim"')).join('')}<b>= ${pts}</b></div>`}
+function linePic(...codes){const c=codes.map(example);
+  return `<div class="pic" role="img" aria-label="For example, ${c.map(x=>x.code+' '+x.pts).join(', ')}">${c.map(x=>`<span class="mini" style="background-position:${AMBER.has(x.cat)?50:25}% 0">${x.code}<b>${x.pts}</b></span>`).join('')}</div>`}
 function dieHTML(v,i){
   const h=g.held.includes(i),p=ui.mode==='tumble'&&ui.die===i;
-  return `<button class="die${wantDie(i)?' tipat':''}${h||p?' h':''}${rolling.includes(i)?' roll':''}" data-a="die" data-n="${i}" aria-pressed="${h||p}" aria-label="Die ${i+1}, showing ${v}${wantDie(i)?', hold this one':''}"><svg viewBox="0 0 60 60" aria-hidden="true"><rect width="60" height="60" rx="13" fill="#d9c9a6"/><rect x="2" y="1" width="56" height="55" rx="12" fill="#f8efd9"/>${SPOT[v].map(s=>`<circle cx="${15+s%3*15}" cy="${14+Math.floor(s/3)*15}" r="${v===1?7.5:5.6}" fill="#2a0c08"/>`).join('')}</svg>${p?'Turn':h?'Held':'&nbsp;'}</button>`}
+  return `<button class="die${wantDie(i)?' tipat':''}${h||p?' h':''}${rolling.includes(i)?' roll':''}" data-a="die" data-n="${i}" aria-pressed="${h||p}" aria-label="Die ${i+1}, showing ${v}${wantDie(i)?', hold this one':''}">${dieSVG(v)}${p?'Turn':h?'Held':'&nbsp;'}</button>`}
 // As it reads on the board, because a filled cell hides its grid reference.
 const plate=i=>g.cells[i].cat==='X'?'Jam':g.cells[i].code+' '+g.cells[i].pts;
 // The cell the tip suggests for a token. It stays marked after "Use a token", until a cell is tapped.
@@ -257,16 +272,27 @@ function ending(s){
   return(next?row(`${gap<=CLOSE?'So close! ':''}${pts(gap)} from ${next[1]}`,gap<=CLOSE):'')
     +row(old===null?"Your first score. That's the one to beat.":s.total>old?`New best score! Your old best was ${old}.`:s.total===old?'That equals your best score.':old-s.total<=CLOSE?`Only ${old-s.total} short of your best, ${old}.`:`Your best is ${old}.`,old!==null&&s.total>old)
     +(top?row(`Best line: ${top.l[0]==='R'?'Row':'Column'} ${top.l[1]}, ${top.name} +${top.pts}`):'')}
+// The end of a game: the total adds up through cells, lines and tokens, then the rank lands. Any tap skips to the end.
+let counting=false,frame=0;
+function countUp(s){
+  const box=app.querySelector('.res'),big=box.querySelector('.total'),small=[...box.querySelectorAll('.parts b')],began=performance.now();let at=.1;
+  const steps=[s.cells,s.lines,s.tokens].map(pts=>{const x={pts,from:at,to:at};if(pts){x.to=at+Math.min(.3+pts/400,.9);at=x.to+.15}return x});
+  box.classList.add('counting');
+  const tick=()=>{const t=(performance.now()-began)/1000,n=steps.map(x=>t<x.from?0:t>=x.to?x.pts:Math.floor(x.pts*(t-x.from)/(x.to-x.from)));
+    big.textContent=n[0]+n[1]+n[2];small.forEach((b,i)=>b.textContent=n[i]);
+    if(t<at+.1)frame=requestAnimationFrame(tick);else{box.classList.remove('counting');box.classList.add('landed')}};
+  tick()}
 function draw(){
+  cancelAnimationFrame(frame);
   const f=document.activeElement?.dataset?.a&&app.contains(document.activeElement)?`[data-a="${document.activeElement.dataset.a}"]`+(document.activeElement.dataset.n!=null?`[data-n="${document.activeElement.dataset.n}"]`:''):'';
   const cells=preview(),s=G.score(g),done=g.phase==='done',found=done?newTreasures():null;now={};tipped=tip();marked=done?[]:step>=0?(want()[1]==='cell'?[want()[2]]:LINES[want()[2]]||[]):[suggested()];
   app.innerHTML=`<header><button data-a="menu">${g.daily&&step<0?'Back':'New'}</button><div>Turn<b>${g.turn}/9</b></div><div>Roll<b>${g.rolls}/${g.phase==='over'?R.tokenRolls:R.rolls}</b></div><div>Tokens<b>${g.tokens}</b></div><div>Score<b>${s.cells+s.lines}</b></div><button data-a="scores">Scores</button><button data-a="rules">Rules</button></header>
-  ${done?`<div class="res side"><div>${safe(treasuresFrom(scores),found)}<b>${s.total}</b><b>${G.rank(s.total)}</b>${[...found].map(i=>`<button class="found" data-a="treasures">${icon(i)}<span><strong>New treasure: ${TREASURES[i][0]}</strong>${TREASURES[i][1]}</span></button>`).join('')}<p>Cells ${s.cells}, line bonuses ${s.lines}, unused tokens ${s.tokens}</p>${ending(s)}${g.daily?`<p>Daily Vault, ${dayName(g.daily)}.</p>`:played(today())?'':dailyCard()}</div></div>`:''}
+  ${done?`<div class="res side"><div>${safe(treasuresFrom(scores),found)}<b class="total">${s.total}</b><div class="parts"><span><b>${s.cells}</b>Cells</span><span><b>${s.lines}</b>Lines</span><span><b>${s.tokens}</b>Tokens</span></div><b class="stamp">${G.rank(s.total)}</b><div class="late">${[...found].map(i=>`<button class="found" data-a="treasures">${icon(i)}<span><strong>New treasure: ${TREASURES[i][0]}</strong>${TREASURES[i][1]}</span></button>`).join('')}${ending(s)}${g.daily?`<p>Daily Vault, ${dayName(g.daily)}.</p>`:played(today())?'':dailyCard()}</div></div></div>`:''}
   <div class="door">${[0,1,2].map(r=>[0,1,2].map(c=>cellHTML(cells[r*3+c],r*3+c)).join('')+lampHTML('R'+(r+1),cells)).join('')}${['CA','CB','CC'].map(l=>lampHTML(l,cells)).join('')}</div>
   ${done?'':`<div class="side"><p id="hint" aria-live="polite"${tipped?' class="tip"':''}>${tipped?tipped.text:hint()}</p>${step>=0&&g.phase==='full'?'':`<div class="tray">${step<0&&!g.daily&&untouched(g)?dailyCard():g.dice.map(dieHTML).join('')}</div>`}${card(g.cells)}
   <div class="picks">${step<0&&!g.daily&&untouched(g)&&scores.length?`<button class="chest" data-a="treasures">Your treasures: ${treasuresFrom(scores).size} of 12</button>`:ui.mode?'':G.choices(g).map(c=>`<button class="pick${want()?.[1]==='pick'&&want()[2]===c.code?' tipat':''}${AMBER.has(c.cat)?' am':c.cat==='DB'||c.cat==='X'?' sp':''}${ui.pick===c.code?' on':''}" data-a="pick" data-n="${c.code}"${(c.cat==='DB'&&tipped?.act==='deadbolt')?' data-tip':''} aria-pressed="${ui.pick===c.code}"><b>${c.code} ${c.pts}</b>${NAMES[c.cat]}</button>`).join('')}</div></div>`}
   <div class="acts">${acts()}</div>`;
-  shown=now;rolling=[];if(f)app.querySelector(f)?.focus({preventScroll:true})}
+  shown=now;rolling=[];if(counting&&done&&!matchMedia('(prefers-reduced-motion:reduce)').matches)countUp(s);counting=false;if(f)app.querySelector(f)?.focus({preventScroll:true})}
 
 // ---- Taps
 const all=()=>[0,1,2,3,4];
@@ -283,7 +309,7 @@ const DO={
   token(){ui={mode:'token',at:null}},
   spend(){if(ui.at!=null&&G.spend(g,ui.at)){ui={};rolling=all();return 1}},
   old(){if(G.settle(g,null)){ui={};return 1}},replace(){if(ui.pick&&G.settle(g,ui.pick)){ui={};return 1}},
-  open(){if(!G.finish(g))return;const s=G.score(g),x={id:g.id,when:Date.now(),...s,tokenRolls:R.tokenRolls,...(g.daily&&{daily:g.daily}),board:g.cells.map(c=>c.code+':'+c.pts+(c.t?'T':'')).join(' ')};merge([x]);store?.score(x);scrollTo(0,0);return 1},
+  open(){if(!G.finish(g))return;const s=G.score(g),x={id:g.id,when:Date.now(),...s,tokenRolls:R.tokenRolls,...(g.daily&&{daily:g.daily}),board:g.cells.map(c=>c.code+':'+c.pts+(c.t?'T':'')).join(' ')};merge([x]);store?.score(x);counting=true;scrollTo(0,0);return 1},
   new(){dlg.close();g=fresh();ui={};shown=null;scrollTo(0,0);return 1},
   daily(){dlg.close();const t=today(),s=played(t);if(s)return showShare(s);
     if(day?.daily!==t)day=freshDay(t);if(!g.daily)park=g;g=day;ui={};shown=null;scrollTo(0,0);return 1},
@@ -302,10 +328,10 @@ const DO={
   scores(){const n=scores.length,t=scores.map(s=>s.total);
     say(`<h2>Past scores</h2><button class="chest" data-a="treasures">Your treasures: ${treasuresFrom(scores).size} of 12</button>${n?`<p>${n} played. Average ${Math.round(t.reduce((a,b)=>a+b)/n)}, best ${Math.max(...t)}.</p>${scores.slice(0,60).map(s=>`<div class="past"><b>${esc(s.total)}</b><span>${G.rank(s.total)}${s.daily?', Daily Vault':''}<br>Cells ${esc(s.cells)}, lines ${esc(s.lines)}, tokens ${esc(s.tokens)}</span><small>${esc(new Date(s.when).toLocaleDateString(undefined,{day:'numeric',month:'short'}))}</small></div>`).join('')}`:'<p>Finish a game and it will show here.</p>'}<div class="acts">${btn('close','Done',{m:1})}</div>`)},
   rules(){const d=a=>'<dl>'+a.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('')+'</dl>';
-    say(`<h2>How to play</h2>${step<0?`<div class="acts">${btn('fromrules','Play the first lesson')}</div>`:''}<p>Each turn, roll up to three times, holding any dice you like. Then put one score in one empty cell. After nine turns the vault opens.</p><p><strong>Tumble:</strong> once a turn, from Roll 2, turn one die up or down by one. A 1 can turn down to a 6, and a 6 up to a 1. That turn's score is halved, rounded down.</p><p><strong>Tips:</strong> the Tumble button glows after your last roll if a Tumble is likely to gain points. The token button glows when, on average, a token would gain more than its 10 points. When nothing fits, the Deadbolt glows if you still have it.</p>
-    <p>The strip under the dice lists every score. Each can be used once, and is crossed off when it has been.</p><h3>Blue scores, once each</h3>${d([['1s–6s','Pick one face, once per game: matching dice × 2, up to 40. After that, all of 1s to 6s are used up.'],['3K','Three of a kind: total of all dice'],['4K','Four of a kind: total of all dice + 10'],['FH','Full house: 25'],['LK','Lockout, five of a kind: 50']])}
-    <h3>Amber scores, once each</h3>${d([['SS','Short straight, four in a row: 30'],['LS','Long straight, five in a row: 40'],['LO','Underlock, total 12 or less: 35'],['HI','Overlock, total 24 or more: 35'],['LP','Lockpick, any dice: total of all dice']])}
-    <h3>Row and column bonuses, highest one only</h3>${d([['+40','Golden Key: includes a Lockout, Four of a Kind or Long Straight, and every cell is 20 or more'],['+30','Escalation: scores rise or fall all the way along'],['+25','Vault Match: all blue or all amber'],['+15','Clean Line: no tumbled cells']])}
+    say(`<h2>How to play</h2>${step<0?`<div class="acts">${btn('fromrules','Play the first lesson')}</div>`:''}<p>Each turn, roll up to three times, holding any dice you like. Then put one score in one empty cell. After nine turns the vault opens.</p><p><strong>Tumble:</strong> once a turn, from Roll 2, turn one die up or down by one. A 1 can turn down to a 6, and a 6 up to a 1. That turn's score is halved, rounded down.</p><div class="pic" role="img" aria-label="For example, a 4 turned up to a 5">${dieSVG(4)}<b style="margin-right:4px">→</b>${dieSVG(5)}</div><p><strong>Tips:</strong> the Tumble button glows after your last roll if a Tumble is likely to gain points. The token button glows when, on average, a token would gain more than its 10 points. When nothing fits, the Deadbolt glows if you still have it.</p>
+    <p>The strip under the dice lists every score. Each can be used once, and is crossed off when it has been.</p><h3>Blue scores, once each</h3>${d([['1s–6s','Pick one face, once per game: matching dice × 2, up to 40. After that, all of 1s to 6s are used up.'+dicePic('5s')],['3K','Three of a kind: total of all dice'+dicePic('3K')],['4K','Four of a kind: total of all dice&nbsp;+&nbsp;10'+dicePic('4K')],['FH','Full house: 25'+dicePic('FH')],['LK','Lockout, five of a kind: 50'+dicePic('LK')]])}
+    <h3>Amber scores, once each</h3>${d([['SS','Short straight, four in a row: 30'+dicePic('SS')],['LS','Long straight, five in a row: 40'+dicePic('LS')],['LO','Underlock, total 12 or less: 35'+dicePic('LO')],['HI','Overlock, total 24 or more: 35'+dicePic('HI')],['LP','Lockpick, any dice: total of all dice'+dicePic('LP')]])}
+    <h3>Row and column bonuses, highest one only</h3>${d([['+40','Golden Key: includes a Lockout, Four of a Kind or Long Straight, and every cell is 20 or more'+linePic('HI','4K','LS')],['+30','Escalation: scores rise or fall all the way along'+linePic('LP','3K','LO')],['+25','Vault Match: all blue or all amber'+linePic('FH','5s','3K')],['+15','Clean Line: no tumbled cells'+linePic('SS','3K','HI')]])}
     <h3>Lamps</h3><p>White: one cell left, and the most that line can still earn. Gold: bonus earned. Red: jammed.</p>
     <h3>Deadbolt and Jam</h3><p>The Deadbolt scores 0 and can be placed once. It matches either colour and counts as 20 for the Golden Key. Escalation then uses the other two cells and earns 20.</p><p>If nothing fits, you can place a Jam. It scores 0 and stops every bonus on its row and column.</p>
     <h3>Security Tokens</h3><p>Between turns, or when the board is full, spend a token to try to improve a filled cell. Roll all five dice, hold any you like, then roll once more if you want to. No Tumble. You can only replace the cell with a higher score, and you may keep the old one. Each unused token is worth 10.</p>
@@ -317,7 +343,7 @@ let sharing=null;
 function showShare(s,note='A new vault opens tomorrow.'){sharing=s;say(`<h2>Your Daily Vault</h2><p id="note" role="status">${note}</p><pre>${esc(shareText(s))}</pre><div class="acts">${btn('close','Done')}${btn('share','Share',{m:1})}</div>`)}
 async function copy(s){let ok=false;try{await navigator.clipboard.writeText(shareText(s));ok=true}catch{}showShare(s,ok?'Copied. Paste it into a message.':'Press and hold the text below to copy it.')}
 function say(h){if(dlg.open)dlg.close();dlg.innerHTML=h;dlg.showModal();dlg.scrollTop=0}
-document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;touched=true;
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b&&app.querySelector('.counting'))return draw();if(!b||b.disabled)return;touched=true;
   const a=b.dataset.a,n=b.dataset.n,guided=step>=0;
   if(!lessonAllows(a,n))return;
   const moved=DO[a](n)===1;
