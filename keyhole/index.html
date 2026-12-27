@@ -213,7 +213,8 @@ function holeHTML(){
   const k=p?(g.hole==='on'?'on pre':'full'):g.hole==='on'?'on':g.hole==='miss'?'':jam?'shut':G.canKey(g)?'ready':'';
   const say=p?`${p.code} ${p.pts}`:g.hole==='on'?'open, waiting for a score':g.hole==='miss'?'empty':jam?'shut by a Jam':G.canKey(g)?'ready to try':'waits for a full board without a Jam';
   return `<button class="hole ${k}" data-a="info" data-n="hole" aria-label="Keyhole: ${say}">${p?`${p.code}<b>${p.pts}</b>`:'<svg viewBox="0 0 18 26" aria-hidden="true"><path d="M9 1a7 7 0 0 0-3.6 13L3 25h12l-2.4-11A7 7 0 0 0 9 1z"/></svg>'}</button>`}
-const unused=()=>Object.keys(NAMES).filter(c=>!['DB','X'].includes(c)&&!g.cells.some(x=>x?.cat===c)).map(c=>c==='face'?'1s–6s':c);
+const unused=()=>Object.keys(NAMES).filter(c=>!['DB','X'].includes(c)&&!g.cells.some(x=>x?.cat===c)).map(c=>ABOUT[c][0]);
+const full=c=>c.cat==='face'?c.code:ABOUT[c.cat][0]; // the 5s, or the score's whole name
 const either=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' or '+a.at(-1);
 // The little notes for the strip and the lamps: a name, then a few words.
 const ABOUT={face:['1s to 6s','Pick one number. Matching dice, added up and doubled.'],'3K':['Three of a kind','All five dice added up.'],'4K':['Four of a kind',`All five dice added up, plus ${R.fourExtra}.`],
@@ -221,7 +222,7 @@ const ABOUT={face:['1s to 6s','Pick one number. Matching dice, added up and doub
   LO:['Underlock',`Dice total ${R.loMax} or less. Scores ${R.LO}.`],HI:['Overlock',`Dice total ${R.hiMin} or more. Scores ${R.HI}.`],LP:['Lockpick','Any dice, added up.'],DB:['Deadbolt','Scores 0, but its lines can still earn bonuses.']};
 const WHY={'Clean Line':'No tumbled scores.','Vault Match':'All one colour.','Escalation':'Scores rise or fall all the way.','Golden Key':'A big score, and every cell worth 20 or more.'};
 function about(n){
-  if(n==='hole')return ['Keyhole',g.hole==='on'?`Your extra turn. Any score you haven't used, plus ${R.keyhole}.`:g.hole==='miss'?'Nothing fitted this time.':g.hole?`${g.hole.code} ${g.hole.pts}, plus ${R.keyhole}.`:g.cells.some(c=>c?.cat==='X')?'A Jam has shut it.'+(g.tokens?' A token could clear the Jam.':''):G.canKey(g)?`Open! One extra turn for a score you haven't used, plus ${R.keyhole}.`:'Fill all nine cells without a Jam to open it.'];
+  if(n==='hole')return ['Keyhole',g.hole==='on'?`Your extra turn. Any score you haven't used, plus ${R.keyhole}.`:g.hole==='miss'?'Nothing fitted this time.':g.hole?`${full(g.hole)} ${g.hole.pts}, plus ${R.keyhole}.`:g.cells.some(c=>c?.cat==='X')?'A Jam has shut it.'+(g.tokens?' A token could clear the Jam.':''):G.canKey(g)?`Open! One extra turn for a score you haven't used, plus ${R.keyhole}.`:'Fill all nine cells without a Jam to open it.'];
   if(ABOUT[n]){const [name,text]=ABOUT[n];return [name,text+(g.cells.some(c=>c?.cat===n)?' Already used.':'')]}
   const cells=preview(),s=lamp(cells,n),gaps=LINES[n].filter(i=>!cells[i]).length;
   return [(n[0]==='R'?'Row ':'Column ')+n[1],{off:'Fill all three cells for a chance of a bonus.',one:`One cell left. It can still earn up to ${s.pts}.`,won:`${s.name}, +${s.pts}. ${WHY[s.name]}`,none:gaps?'No bonus left to win here.':'Full, but no bonus.',jam:'A Jam stops any bonus here.'}[s.state]]}
@@ -266,7 +267,7 @@ function hint(){
   if(ui.mode==='tumble')return ui.die==null?'Tap the die to turn. A 1 can turn down to a 6, and a 6 up to a 1.':"Turn it up or down one. This turn's score is halved.";
   if(ui.mode==='token')return ui.at==null?'Tap a filled cell to roll again for it.':`Spend a token on your ${plate(ui.at)}? You get two rolls to beat it.`;
   const ch=G.choices(g),p=chosen();
-  if(g.hole==='on')return p?`${p.code} in the Keyhole: ${p.pts} + ${R.keyhole} = ${p.pts+R.keyhole} points.`:ch.length?g.rolls<R.rolls?'It fits! Choose it, or roll again for more.':'It fits! Choose a score for the Keyhole.':G.canLeave(g)?`Nothing fits the Keyhole${G.canTumble(g)?', unless a Tumble helps':''}.`:`The Keyhole needs ${either(unused())}. Hold dice and roll again.`;
+  if(g.hole==='on')return p?`${full(p)} in the Keyhole: ${p.pts} + ${R.keyhole} = ${p.pts+R.keyhole} points.`:ch.length?g.rolls<R.rolls?'It fits! Choose it, or roll again for more.':'It fits! Choose a score for the Keyhole.':G.canLeave(g)?`Nothing fits the Keyhole${G.canTumble(g)?', unless a Tumble helps':''}.`:`Still needed: ${either(unused())}. Hold dice and roll again.`;
   if(g.phase==='ready'&&g.daily)return g.turn===1?`Daily Vault, ${dayName(g.daily)}. You get one try. Roll to start.`:`Daily Vault: roll to start turn ${g.turn}.`;
   if(g.phase==='ready')return g.turn===1?(scores.length?`Keyhole trial: fill all nine cells without a Jam for a tenth score. Roll to start.`:'New here? Take the first lesson, or roll to start.'):`Roll to start turn ${g.turn}.`;
   if(g.phase==='rolling'){
@@ -278,7 +279,7 @@ function hint(){
     if(G.canHold(g))return ch.length?`Hold dice and roll once more, or choose a score to ${beat}.`:`Hold any dice and roll once more to ${beat}.`;
     return ch.length?`Choose a new score for ${POS[g.at]}, or keep the ${o}.`:jam?'Nothing fits, so the Jam stays.':`Nothing beats ${o}. The cell stays as it was.`}
   if(G.canKey(g))return `No Jams, so the Keyhole is open! One extra turn to score ${either(unused())}, plus ${R.keyhole}.${g.tokens?' Use any tokens first.':''}`;
-  if(g.hole)return g.hole==='miss'?'The Keyhole stays empty. Open the vault.':`The Keyhole turns! ${g.hole.code} earns ${g.hole.pts+R.keyhole}. Open the vault.`;
+  if(g.hole)return g.hole==='miss'?'The Keyhole stays empty. Open the vault.':`The Keyhole turns! ${full(g.hole)} earns ${g.hole.pts+R.keyhole}. Open the vault.`;
   const jams=g.cells.filter(c=>c.cat==='X').length;if(jams&&jams<=g.tokens)return `Replace your ${jams>1?'Jams':'Jam'} with ${jams>1?'tokens':'a token'} to open the Keyhole, or open the vault.`;
   return g.tokens?'Board full. Spend a token, or open the vault.':'Board full. Open the vault.'}
 const untouched=x=>x.phase==='ready'&&x.turn===1;
@@ -310,7 +311,7 @@ function ending(s){
   let top=null;for(const l in LINES){const b=LK.bonus(LINES[l].map(i=>g.cells[i]));if(b&&b.pts>(top?.pts||0))top={l,...b}}
   return(next?row(`${gap<=CLOSE?'So close! ':''}${pts(gap)} from ${next[1]}`,gap<=CLOSE):'')
     +row(old===null?"Your first score. That's the one to beat.":s.total>old?`New best score! Your old best was ${old}.`:s.total===old?'That equals your best score.':old-s.total<=CLOSE?`Only ${old-s.total} short of your best, ${old}.`:`Your best is ${old}.`,old!==null&&s.total>old)
-    +(g.hole?.cat?row(`Keyhole: ${g.hole.code} ${g.hole.pts} + ${R.keyhole}`):g.hole?row('The Keyhole stayed empty this time.'):g.cells.some(c=>c.cat==='X')?row('A Jam kept the Keyhole shut.'):'')
+    +(g.hole?.cat?row(`Keyhole: ${full(g.hole)} ${g.hole.pts} + ${R.keyhole}`):g.hole?row('The Keyhole stayed empty this time.'):g.cells.some(c=>c.cat==='X')?row('A Jam kept the Keyhole shut.'):'')
     +(top?row(`Best line: ${top.l[0]==='R'?'Row':'Column'} ${top.l[1]}, ${top.name} +${top.pts}`):'')}
 // The end of a game: the total adds up through cells, lines and tokens, then the rank lands. Any tap skips to the end.
 let counting=false,frame=0;
