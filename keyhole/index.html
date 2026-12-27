@@ -33,7 +33,7 @@ header button{min-width:52px;height:44px;border-radius:10px;font-size:14px;font-
 .picks{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:7px}
 .pick{background:var(--cream);color:var(--ink);border:4px solid #1c55c9;border-radius:9px;min-height:50px;font-size:13px;line-height:1.05;padding:2px}.pick b{display:block;font-size:17px;line-height:1.1}
 .pick.am{border-color:#ee8710;border-radius:26px}.pick.sp{border-color:#8f8783}.pick.on{box-shadow:0 0 0 3px #fff}
-.card{display:flex;gap:3px}.card span{flex:1;text-align:center;font-size:13px;font-weight:700;line-height:22px;border-radius:5px;background:#1c4fb4;color:#fff}.card .am{background:#ee8710;color:#2a0c08;border-radius:11px}.card .sp{background:#a39b96;color:#2a0c08}.card .used{background:#3d2324;color:#a58d8a;text-decoration:line-through;text-decoration-thickness:2px}
+.card{display:flex;gap:3px}.card button{flex:1;position:relative;text-align:center;font-size:13px;font-weight:700;line-height:22px;border-radius:5px;background:#1c4fb4;color:#fff}.card .am{background:#ee8710;color:#2a0c08;border-radius:11px}.card .sp{background:#a39b96;color:#2a0c08}.card .used{background:#3d2324;color:#a58d8a;text-decoration:line-through;text-decoration-thickness:2px}
 .acts{position:sticky;bottom:0;display:flex;gap:10px;padding:8px 0 max(12px,env(safe-area-inset-bottom));background:linear-gradient(transparent,#1d0c0e 22%);margin-top:auto;z-index:2}
 .act{flex:1;min-height:52px;border-radius:13px;font-family:Bevan,Rockwell,serif;font-size:17px;background:linear-gradient(#743a37,#4d211f);box-shadow:inset 0 1px #a5716a,0 3px 0 #1d0807}
 .act.m{flex:1.4;background:linear-gradient(#f4cd80,#bb7f27);color:var(--ink);box-shadow:inset 0 1px #fff3cf,0 3px 0 #6d430e}.act[data-tip],.pick[data-tip]{box-shadow:0 0 0 3px #ffb928,0 0 16px #ffb928;animation:glow 1.6s ease-in-out infinite}.tip{color:#ffd98d}@keyframes glow{50%{box-shadow:0 0 0 3px #ffb928,0 0 4px #ffb92880}}
@@ -63,11 +63,16 @@ body:has(#nl-badge-frame) .acts{padding-bottom:68px}
 .pic{display:flex;align-items:center;gap:4px;margin:6px 0 8px}.pic svg{flex:none;width:26px;height:26px}.pic .dim{opacity:.35}.pic b{margin-left:4px;font-size:16px;color:#ffd98d;white-space:nowrap}
 .mini{width:54px;height:54px;background:url(plates.jpg) 0 0/500% 100%;border-radius:4px;color:var(--ink);display:grid;place-content:center;text-align:center;font:400 11px/1.1 Bevan,Rockwell,serif}.mini b,.pic .mini b{margin:0;color:inherit;font-size:16px;line-height:1.1}
 .daily{flex:1;align-self:stretch;width:100%;min-height:70px;padding:8px 12px;margin-bottom:4px;border-radius:9px;border:2px solid var(--brass);background:#2a0f10;color:var(--cream);font-size:14px;line-height:1.3}.daily b,.res .daily b{display:block;font-size:19px;line-height:1.3;color:var(--brass)}.res .daily{margin-top:12px}
+.card button::after{content:'';position:absolute;inset:-9px -2px}
+/* What a score or a lamp means, when it's tapped. It moves with the page, and the next tap closes it. */
+#info{position:absolute;z-index:5;width:max-content;max-width:min(250px,calc(100vw - 16px));padding:9px 13px;border:2px solid var(--brass);border-radius:11px;background:#2a0f10;color:var(--cream);font-size:15px;line-height:1.3;text-align:center;box-shadow:0 6px 18px #000b;animation:pop .14s ease-out}#info:empty{display:none}#info b{display:block;font-size:17px;color:#ffd98d}
+#info::after{content:'';position:absolute;left:calc(var(--x) - 7px);bottom:-9px;width:12px;height:12px;background:inherit;border:solid var(--brass);border-width:0 2px 2px 0;transform:rotate(45deg)}#info.left::after{left:auto;right:-8px;bottom:calc(50% - 6px);transform:rotate(-45deg)}#info.under::after{bottom:auto;top:-9px;transform:rotate(225deg)}@keyframes pop{0%{opacity:0;transform:scale(.9)}}
 dialog pre{font:16px/1.35 system-ui,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere;margin:0;padding:12px;border-radius:9px;background:#0004;user-select:text;-webkit-user-select:text}
 @media(min-width:860px){.res~.acts{background:linear-gradient(transparent,#1d0c0e 22%)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 </style></head><body>
 <main id="app"></main>
+<div id="info" role="status"></div>
 <dialog id="dlg"></dialog>
 <script src="engine.js"></script>
 <script>{
@@ -187,7 +192,7 @@ async function connect(){
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
 const CATS=[['face','1–6'],...['3K','4K','FH','LK','SS','LS','LO','HI','LP','DB'].map(c=>[c,c])];
 function card(cells){const u=new Set(cells.filter(Boolean).map(c=>c.cat));
-  return `<div class="card" role="list" aria-label="Scores, one use each">${CATS.map(([c,t])=>`<span role="listitem" class="${AMBER.has(c)?'am':c==='DB'?'sp':''}${u.has(c)?' used':''}" title="${NAMES[c]}" aria-label="${t}, ${u.has(c)?'used':'available'}">${t}</span>`).join('')}</div>`}
+  return `<div class="card" role="group" aria-label="Scores, one use each">${CATS.map(([c,t])=>`<button data-a="info" data-n="${c}" class="${AMBER.has(c)?'am':c==='DB'?'sp':''}${u.has(c)?' used':''}" aria-label="${t}, ${u.has(c)?'used':'available'}. What is it?">${t}</button>`).join('')}</div>`}
 const btn=(a,t,o={})=>`<button class="act${o.m?' m':''}${!o.off&&a!=='more'&&want()?.[1]===a?' tipat':''}" data-a="${a}"${o.off?' disabled':''}${tipped?.act===a?' data-tip':''}>${t}</button>`;
 const chosen=()=>ui.pick&&G.choices(g).find(c=>c.code===ui.pick);
 function preview(){const c=[...g.cells],p=chosen(),at=g.phase==='over'?g.at:ui.at;if(p&&at!=null)c[at]=p;return c}
@@ -201,15 +206,33 @@ function lampHTML(l,cells){
   const s=lamp(cells,l),key=s.state+(s.pts||''),isNew=shown&&shown[l]!==key;now[l]=key;
   const n=(l[0]==='R'?'Row ':'Column ')+l[1],t={off:'',one:'max '+s.pts,won:'+'+s.pts,none:'0',jam:'jam'}[s.state];
   const say={off:'no bonus yet',one:'one cell left, up to '+s.pts,won:s.name+', '+s.pts,none:'no bonus',jam:'jammed'}[s.state];
-  return `<div class="lamp ${s.state}${isNew?' new':''}" role="img" aria-label="${n}: ${say}" title="${n}: ${say}"><i></i>${t}</div>`}
+  return `<button class="lamp ${s.state}${isNew?' new':''}" data-a="info" data-n="${l}" aria-label="${n}: ${say}"><i></i>${t}</button>`}
 // The Keyhole sits in the corner of the door, where the two rows of lamps meet.
 function holeHTML(){
   const p=g.hole==='on'?chosen():g.hole?.cat?g.hole:null,jam=g.cells.some(c=>c?.cat==='X');
   const k=p?(g.hole==='on'?'on pre':'full'):g.hole==='on'?'on':g.hole==='miss'?'':jam?'shut':G.canKey(g)?'ready':'';
   const say=p?`${p.code} ${p.pts}`:g.hole==='on'?'open, waiting for a score':g.hole==='miss'?'empty':jam?'shut by a Jam':G.canKey(g)?'ready to try':'waits for a full board without a Jam';
-  return `<div class="hole ${k}" role="img" aria-label="Keyhole: ${say}" title="Keyhole: ${say}">${p?`${p.code}<b>${p.pts}</b>`:'<svg viewBox="0 0 18 26" aria-hidden="true"><path d="M9 1a7 7 0 0 0-3.6 13L3 25h12l-2.4-11A7 7 0 0 0 9 1z"/></svg>'}</div>`}
+  return `<button class="hole ${k}" data-a="info" data-n="hole" aria-label="Keyhole: ${say}">${p?`${p.code}<b>${p.pts}</b>`:'<svg viewBox="0 0 18 26" aria-hidden="true"><path d="M9 1a7 7 0 0 0-3.6 13L3 25h12l-2.4-11A7 7 0 0 0 9 1z"/></svg>'}</button>`}
 const unused=()=>Object.keys(NAMES).filter(c=>!['DB','X'].includes(c)&&!g.cells.some(x=>x?.cat===c)).map(c=>c==='face'?'1s–6s':c);
 const either=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' or '+a.at(-1);
+// The little notes for the strip and the lamps: a name, then a few words.
+const ABOUT={face:['1s to 6s','Pick one number. Matching dice, added up and doubled.'],'3K':['Three of a kind','All five dice added up.'],'4K':['Four of a kind',`All five dice added up, plus ${R.fourExtra}.`],
+  FH:['Full House',`Three of one number and two of another. Scores ${R.FH}.`],LK:['Lockout',`Five of a kind. Scores ${R.LK}.`],SS:['Short Straight',`Four in a row. Scores ${R.SS}.`],LS:['Long Straight',`Five in a row. Scores ${R.LS}.`],
+  LO:['Underlock',`Dice total ${R.loMax} or less. Scores ${R.LO}.`],HI:['Overlock',`Dice total ${R.hiMin} or more. Scores ${R.HI}.`],LP:['Lockpick','Any dice, added up.'],DB:['Deadbolt','Scores 0, but its lines can still earn bonuses.']};
+const WHY={'Clean Line':'No tumbled scores.','Vault Match':'All one colour.','Escalation':'Scores rise or fall all the way.','Golden Key':'A big score, and every cell worth 20 or more.'};
+function about(n){
+  if(n==='hole')return ['Keyhole',g.hole==='on'?`Your extra turn. Any score you haven't used, plus ${R.keyhole}.`:g.hole==='miss'?'Nothing fitted this time.':g.hole?`${g.hole.code} ${g.hole.pts}, plus ${R.keyhole}.`:g.cells.some(c=>c?.cat==='X')?'A Jam has shut it.'+(g.tokens?' A token could clear the Jam.':''):G.canKey(g)?`Open! One extra turn for a score you haven't used, plus ${R.keyhole}.`:'Fill all nine cells without a Jam to open it.'];
+  if(ABOUT[n]){const [name,text]=ABOUT[n];return [name,text+(g.cells.some(c=>c?.cat===n)?' Already used.':'')]}
+  const cells=preview(),s=lamp(cells,n),gaps=LINES[n].filter(i=>!cells[i]).length;
+  return [(n[0]==='R'?'Row ':'Column ')+n[1],{off:'Fill all three cells for a chance of a bonus.',one:`One cell left. It can still earn up to ${s.pts}.`,won:`${s.name}, +${s.pts}. ${WHY[s.name]}`,none:gaps?'No bonus left to win here.':'Full, but no bonus.',jam:'A Jam stops any bonus here.'}[s.state]]}
+const info=$('info');let asked=null;
+function hideInfo(){info.textContent='';asked=null}
+function showInfo(n,el){
+  const [name,text]=about(n);info.innerHTML=`<b>${name}</b>${text}`;asked=n;
+  const a=el.getBoundingClientRect();info.style.maxWidth=/^R\d/.test(n)?Math.min(250,a.left-18)+'px':'';
+  const w=info.offsetWidth,h=info.offsetHeight,vw=document.documentElement.clientWidth,mid=a.left+a.width/2,row=/^R\d/.test(n),x=row?Math.max(8,a.left-w-10):Math.max(8,Math.min(vw-w-8,mid-w/2)),under=!row&&a.top<h+14;
+  info.className=row?'left':under?'under':'';info.style.left=x+scrollX+'px';info.style.top=(row?Math.max(4,a.top+a.height/2-h/2):under?a.bottom+11:a.top-h-11)+scrollY+'px';info.style.setProperty('--x',Math.max(16,Math.min(w-20,mid-x))+'px')}
+addEventListener('resize',hideInfo);addEventListener('keydown',e=>{if(e.key==='Escape')hideInfo()});
 let now={},tipped=null,marked=[];
 const dieSVG=(v,c='')=>`<svg viewBox="0 0 60 60" aria-hidden="true"${c}><rect width="60" height="60" rx="13" fill="#d9c9a6"/><rect x="2" y="1" width="56" height="55" rx="12" fill="#f8efd9"/>${SPOT[v].map(s=>`<circle cx="${15+s%3*15}" cy="${14+Math.floor(s/3)*15}" r="${v===1?7.5:5.6}" fill="#2a0c08"/>`).join('')}</svg>`;
 // Pictures for the rules, the same as the iPhone version. The points come from the real scoring. `n` is how many dice count.
@@ -347,7 +370,7 @@ const DO={
     say(`<h2>Past scores</h2><button class="chest" data-a="treasures">Your treasures: ${treasuresFrom(scores).size} of 12</button>${n?`<p>${n} played. Average ${Math.round(t.reduce((a,b)=>a+b)/n)}, best ${Math.max(...t)}.</p>${scores.slice(0,60).map(s=>`<div class="past"><b>${esc(s.total)}</b><span>${G.rank(s.total)}${s.daily?', Daily Vault':''}<br>Cells ${esc(s.cells)}, lines ${esc(s.lines)}, tokens ${esc(s.tokens)}${s.hole?', Keyhole '+esc(s.hole):''}</span><small>${esc(new Date(s.when).toLocaleDateString(undefined,{day:'numeric',month:'short'}))}</small></div>`).join('')}`:'<p>Finish a game and it will show here.</p>'}<div class="acts">${btn('close','Done',{m:1})}</div>`)},
   rules(){const d=a=>'<dl>'+a.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('')+'</dl>';
     say(`<h2>How to play, with the Keyhole</h2>${step<0?`<div class="acts">${btn('fromrules','Play the first lesson')}</div>`:''}<p>Each turn, roll up to three times, holding any dice you like. Then put one score in one empty cell. After nine turns the vault opens.</p><p><strong>The Keyhole:</strong> there are ten scores but only nine cells. If you fill all nine without a Jam, you get one extra turn to roll a score you haven't used. Its points count, plus 25. There are no line bonuses. You can Tumble, which halves the score but not the 25. Using the Deadbolt is fine. Tokens have to be used before you try the Keyhole, and replacing a Jam with a token opens it again. If nothing fits, you lose nothing.</p><p><strong>Tumble:</strong> once a turn, from Roll 2, turn one die up or down by one. A 1 can turn down to a 6, and a 6 up to a 1. That turn's score is halved, rounded down.</p><div class="pic" role="img" aria-label="For example, a 4 turned up to a 5">${dieSVG(4)}<b style="margin-right:4px">→</b>${dieSVG(5)}</div><p><strong>Tips:</strong> the Tumble button glows after your last roll if a Tumble is likely to gain points. The token button glows when, on average, a token would gain more than its 10 points. When nothing fits, the Deadbolt glows if you still have it.</p>
-    <p>The strip under the dice lists every score. Each can be used once, and is crossed off when it has been.</p><h3>Blue scores, once each</h3>${d([['1s–6s','Pick one face, once per game: matching dice × 2, up to 40. After that, all of 1s to 6s are used up.'+dicePic('5s')],['3K','Three of a kind: total of all dice'+dicePic('3K')],['4K','Four of a kind: total of all dice&nbsp;+&nbsp;10'+dicePic('4K')],['FH','Full house: 25'+dicePic('FH')],['LK','Lockout, five of a kind: 50'+dicePic('LK')]])}
+    <p>The strip under the dice lists every score. Each can be used once, and is crossed off when it has been. Tap any score or lamp to see what it means.</p><h3>Blue scores, once each</h3>${d([['1s–6s','Pick one face, once per game: matching dice × 2, up to 40. After that, all of 1s to 6s are used up.'+dicePic('5s')],['3K','Three of a kind: total of all dice'+dicePic('3K')],['4K','Four of a kind: total of all dice&nbsp;+&nbsp;10'+dicePic('4K')],['FH','Full house: 25'+dicePic('FH')],['LK','Lockout, five of a kind: 50'+dicePic('LK')]])}
     <h3>Amber scores, once each</h3>${d([['SS','Short straight, four in a row: 30'+dicePic('SS')],['LS','Long straight, five in a row: 40'+dicePic('LS')],['LO','Underlock, total 12 or less: 30'+dicePic('LO')],['HI','Overlock, total 24 or more: 35'+dicePic('HI')],['LP','Lockpick, any dice: total of all dice'+dicePic('LP')]])}
     <h3>Row and column bonuses, highest one only</h3>${d([['+40','Golden Key: includes a Lockout, Four of a Kind or Long Straight, and every cell is 20 or more'+linePic('HI','4K','LS')],['+30','Escalation: scores rise or fall all the way along'+linePic('LP','3K','LO')],['+25','Vault Match: all blue or all amber'+linePic('FH','5s','3K')],['+15','Clean Line: no tumbled cells'+linePic('SS','3K','HI')]])}
     <h3>Lamps</h3><p>White: one cell left, and the most that line can still earn. Gold: bonus earned. Red: jammed.</p>
@@ -361,7 +384,9 @@ let sharing=null;
 function showShare(s,note='A new vault opens tomorrow.'){sharing=s;say(`<h2>Your Daily Vault</h2><p id="note" role="status">${note}</p><pre>${esc(shareText(s))}</pre><div class="acts">${btn('close','Done')}${btn('share','Share',{m:1})}</div>`)}
 async function copy(s){let ok=false;try{await navigator.clipboard.writeText(shareText(s));ok=true}catch{}showShare(s,ok?'Copied. Paste it into a message.':'Press and hold the text below to copy it.')}
 function say(h){if(dlg.open)dlg.close();dlg.innerHTML=h;dlg.showModal();dlg.scrollTop=0}
-document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b&&app.querySelector('.counting'))return draw();if(!b||b.disabled)return;touched=true;
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]'),was=asked;hideInfo();
+  if(b?.dataset.a==='info'&&!app.querySelector('.counting')){if(b.dataset.n!==was)showInfo(b.dataset.n,b);return}
+  if(!b&&app.querySelector('.counting'))return draw();if(!b||b.disabled)return;touched=true;
   const a=b.dataset.a,n=b.dataset.n,guided=step>=0;
   if(!lessonAllows(a,n))return;
   const moved=DO[a](n)===1;
