@@ -1,6 +1,6 @@
 // Locksmith rules (Ruleset v2). A port of the Swift package LocksmithRules, move for move.
 (root => {
-const R = { rolls: 3, tumbleFrom: 2, faceCap: 40, fourExtra: 10, FH: 25, LK: 50, SS: 30, LS: 40, LO: 35, loMax: 12, HI: 35, hiMin: 24,
+const R = { rolls: 3, tumbleFrom: 2, faceCap: 40, fourExtra: 10, FH: 25, LK: 50, SS: 30, LS: 40, LO: 30, loMax: 12, HI: 35, hiMin: 24,
   clean: 15, match: 25, esc: 30, escDB: 20, key: 40, keyMin: 20, dbKey: 20, tokens: 2, keyhole: 25, tokenPts: 10, tokenRolls: 2,
   ranks: [[490, 'Master Locksmith'], [380, 'Safecracker'], [300, 'Tumbler'], [0, 'Apprentice']] };
 const POS = ['A1', 'B1', 'C1', 'A2', 'B2', 'C2', 'A3', 'B3', 'C3'];
@@ -162,7 +162,7 @@ function lamp(cells, line) {
 }
 // ---- Tips: when would a Tumble or a token be worth it?
 // Roughly what each category tends to earn, so a tip doesn't waste a valuable one on a poor score.
-const WORTH = { face: 25, '3K': 22, '4K': 20, FH: 19, LK: 12, SS: 25, LS: 21, LO: 20, HI: 25, LP: 22 };
+const WORTH = { face: 25, '3K': 22, '4K': 20, FH: 19, LK: 12, SS: 25, LS: 21, LO: 17, HI: 25, LP: 22 };
 const cost = cat => cat === 'DB' ? 6 : 0.6 * (WORTH[cat] || 0);
 const through = at => Object.keys(LINES).filter(l => LINES[l].includes(at));
 // A finished line counts in full. One with a single gap counts for half of what it could still earn.
