@@ -215,6 +215,7 @@ function about(n){
   if(ABOUT[n]){const [name,text]=ABOUT[n];return [name,text+(g.cells.some(c=>c?.cat===n)?' Already used.':'')]}
   const cells=preview(),s=lamp(cells,n),gaps=LINES[n].filter(i=>!cells[i]).length;
   return [(n[0]==='R'?'Row ':'Column ')+n[1],{off:'Fill all three cells for a chance of a bonus.',one:`One cell left. It can still earn up to ${s.pts}.`,won:`${s.name}, +${s.pts}. ${WHY[s.name]}`,none:gaps?'No bonus left to win here.':'Full, but no bonus.',jam:'A Jam stops any bonus here.'}[s.state]]}
+const full=c=>c.cat==='face'?c.code:c.cat==='X'?'a Jam':c.cat==='DB'?'the Deadbolt':ABOUT[c.cat][0]; // the 5s, or the score's whole name
 const info=$('info');let asked=null;
 function hideInfo(){info.textContent='';asked=null}
 function showInfo(n,el){
@@ -235,8 +236,8 @@ function linePic(...codes){const c=codes.map(example);
 function dieHTML(v,i){
   const h=g.held.includes(i),p=ui.mode==='tumble'&&ui.die===i;
   return `<button class="die${wantDie(i)?' tipat':''}${h||p?' h':''}${rolling.includes(i)?' roll':''}" data-a="die" data-n="${i}" aria-pressed="${h||p}" aria-label="Die ${i+1}, showing ${v}${wantDie(i)?', hold this one':''}">${dieSVG(v)}${p?'Turn':h?'Held':'&nbsp;'}</button>`}
-// As it reads on the board, because a filled cell hides its grid reference.
-const plate=i=>g.cells[i].cat==='X'?'Jam':g.cells[i].code+' '+g.cells[i].pts;
+// Its score and name, because a filled cell hides its grid reference.
+const plate=i=>g.cells[i].cat==='X'?'Jam':g.cells[i].pts+'-point '+full(g.cells[i]);
 // The cell the tip suggests for a token. It stays marked after "Use a token", until a cell is tapped.
 function suggested(){return !ui.pick&&ui.at==null&&(!ui.mode||ui.mode==='token')?tokenTip(g)?.at:undefined}
 // A nudge when a Tumble or a token is likely to gain points.
@@ -246,7 +247,7 @@ function tip(){
   if(g.phase==='rolling'){
     const ch=G.choices(g),either=ch.some(c=>c.cat==='X')&&ch.some(c=>c.cat==='DB'),db={act:'deadbolt',text:'Tip: the Deadbolt also scores 0, but its lines can still earn bonuses.'};
     if(ui.pick)return ui.pick==='X'&&either?db:null;
-    const t=tumbleTip(g);if(t)return {act:'tumble',text:`Tip: a Tumble could make ${t.code} and gain you points.`};
+    const t=tumbleTip(g);if(t)return {act:'tumble',text:`Tip: a Tumble could make ${full(t)} and gain you points.`};
     return either&&g.rolls===R.rolls?db:null}
   if(ui.pick)return null;
   if(g.phase==='ready'||g.phase==='full'){const t=tokenTip(g);return t&&{act:'token',text:`Tip: on average, a token on your ${plate(t.at)} gains more than its 10 point cost.`}}
@@ -259,11 +260,11 @@ function hint(){
   if(g.phase==='ready'&&g.daily)return g.turn===1?`Daily Vault, ${dayName(g.daily)}. You get one try. Roll to start.`:`Daily Vault: roll to start turn ${g.turn}.`;
   if(g.phase==='ready')return g.turn===1?(scores.length?'Roll the dice to start.':'New here? Take the first lesson, or roll to start.'):`Roll to start turn ${g.turn}.`;
   if(g.phase==='rolling'){
-    if(p&&ui.at==null)return p.cat==='face'?`${p.code} uses your only 1s–6s score this game. Tap a cell to place it.`:`Now tap an empty cell for ${p.code}.`;
+    if(p&&ui.at==null)return p.cat==='face'?`${full(p)} uses your only 1s–6s score this game. Tap a cell to place it.`:`Now tap an empty cell for ${full(p)}.`;
     if(p)return p.cat==='X'?`A Jam in ${POS[ui.at]} stops bonuses on its row and column.`:`Lock it in ${POS[ui.at]}, or tap another cell.`;
     if(ch.some(c=>c.cat==='X'))return `Nothing fits.${g.rolls<R.rolls?' Roll again, or place':' Place'} a Jam${ch.some(c=>c.cat==='DB')?' or the Deadbolt':''}.`;
     return g.rolls<R.rolls?'Tap dice to hold them, or choose a score.':'Choose a score.'}
-  if(g.phase==='over'){const jam=g.cells[g.at].cat==='X',o=jam?'Jam':g.cells[g.at].pts,beat=jam?'clear the Jam':'beat '+o;if(p)return `Replace the ${o} in ${POS[g.at]} with ${p.code}, ${p.pts}?`;
+  if(g.phase==='over'){const jam=g.cells[g.at].cat==='X',o=jam?'Jam':g.cells[g.at].pts,beat=jam?'clear the Jam':'beat '+o;if(p)return `Replace the ${o} in ${POS[g.at]} with ${full(p)}, ${p.pts}?`;
     if(G.canHold(g))return ch.length?`Hold dice and roll once more, or choose a score to ${beat}.`:`Hold any dice and roll once more to ${beat}.`;
     return ch.length?`Choose a new score for ${POS[g.at]}, or keep the ${o}.`:jam?'Nothing fits, so the Jam stays.':`Nothing beats ${o}. The cell stays as it was.`}
   return g.tokens?'Board full. Spend a token, or open the vault.':'Board full. Open the vault.'}

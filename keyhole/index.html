@@ -214,7 +214,7 @@ function holeHTML(){
   const say=p?`${p.code} ${p.pts}`:g.hole==='on'?'open, waiting for a score':g.hole==='miss'?'empty':jam?'shut by a Jam':G.canKey(g)?'ready to try':'waits for a full board without a Jam';
   return `<button class="hole ${k}" data-a="info" data-n="hole" aria-label="Keyhole: ${say}">${p?`${p.code}<b>${p.pts}</b>`:'<svg viewBox="0 0 18 26" aria-hidden="true"><path d="M9 1a7 7 0 0 0-3.6 13L3 25h12l-2.4-11A7 7 0 0 0 9 1z"/></svg>'}</button>`}
 const unused=()=>Object.keys(NAMES).filter(c=>!['DB','X'].includes(c)&&!g.cells.some(x=>x?.cat===c)).map(c=>ABOUT[c][0]);
-const full=c=>c.cat==='face'?c.code:ABOUT[c.cat][0]; // the 5s, or the score's whole name
+const full=c=>c.cat==='face'?c.code:c.cat==='X'?'a Jam':c.cat==='DB'?'the Deadbolt':ABOUT[c.cat][0]; // the 5s, or the score's whole name
 const either=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' or '+a.at(-1);
 // The little notes for the strip and the lamps: a name, then a few words.
 const ABOUT={face:['1s to 6s','Pick one number. Matching dice, added up and doubled.'],'3K':['Three of a kind','All five dice added up.'],'4K':['Four of a kind',`All five dice added up, plus ${R.fourExtra}.`],
@@ -246,8 +246,8 @@ function linePic(...codes){const c=codes.map(example);
 function dieHTML(v,i){
   const h=g.held.includes(i),p=ui.mode==='tumble'&&ui.die===i;
   return `<button class="die${wantDie(i)?' tipat':''}${h||p?' h':''}${rolling.includes(i)?' roll':''}" data-a="die" data-n="${i}" aria-pressed="${h||p}" aria-label="Die ${i+1}, showing ${v}${wantDie(i)?', hold this one':''}">${dieSVG(v)}${p?'Turn':h?'Held':'&nbsp;'}</button>`}
-// As it reads on the board, because a filled cell hides its grid reference.
-const plate=i=>g.cells[i].cat==='X'?'Jam':g.cells[i].code+' '+g.cells[i].pts;
+// Its score and name, because a filled cell hides its grid reference.
+const plate=i=>g.cells[i].cat==='X'?'Jam':g.cells[i].pts+'-point '+full(g.cells[i]);
 // The cell the tip suggests for a token. It stays marked after "Use a token", until a cell is tapped.
 function suggested(){return !ui.pick&&ui.at==null&&(!ui.mode||ui.mode==='token')?tokenTip(g)?.at:undefined}
 // A nudge when a Tumble or a token is likely to gain points.
@@ -257,7 +257,7 @@ function tip(){
   if(g.phase==='rolling'){
     const ch=G.choices(g),either=ch.some(c=>c.cat==='X')&&ch.some(c=>c.cat==='DB'),db={act:'deadbolt',text:'Tip: the Deadbolt also scores 0, but its lines can still earn bonuses.'};
     if(ui.pick)return ui.pick==='X'&&either?db:null;
-    const t=tumbleTip(g);if(t)return {act:'tumble',text:`Tip: a Tumble could make ${t.code} and gain you points.`};
+    const t=tumbleTip(g);if(t)return {act:'tumble',text:`Tip: a Tumble could make ${full(t)} and gain you points.`};
     return either&&g.rolls===R.rolls?db:null}
   if(ui.pick)return null;
   if(g.phase==='ready'||g.phase==='full'){const t=tokenTip(g);const last=t&&g.phase==='full'&&g.cells[t.at].cat==='X'&&g.cells.filter(c=>c.cat==='X').length===1;return t&&{act:'token',text:last?'Tip: use a token on your Jam. If you clear it, the Keyhole opens.':`Tip: on average, a token on your ${plate(t.at)} gains more than its 10 point cost.`}}
@@ -271,11 +271,11 @@ function hint(){
   if(g.phase==='ready'&&g.daily)return g.turn===1?`Daily Vault, ${dayName(g.daily)}. You get one try. Roll to start.`:`Daily Vault: roll to start turn ${g.turn}.`;
   if(g.phase==='ready')return g.turn===1?(scores.length?`Keyhole trial: fill all nine cells without a Jam for a tenth score. Roll to start.`:'New here? Take the first lesson, or roll to start.'):`Roll to start turn ${g.turn}.`;
   if(g.phase==='rolling'){
-    if(p&&ui.at==null)return p.cat==='face'?`${p.code} uses your only 1s–6s score this game. Tap a cell to place it.`:`Now tap an empty cell for ${p.code}.`;
+    if(p&&ui.at==null)return p.cat==='face'?`${full(p)} uses your only 1s–6s score this game. Tap a cell to place it.`:`Now tap an empty cell for ${full(p)}.`;
     if(p)return p.cat==='X'?`A Jam in ${POS[ui.at]} stops bonuses on its row and column.`:`Lock it in ${POS[ui.at]}, or tap another cell.`;
     if(ch.some(c=>c.cat==='X'))return `Nothing fits.${g.rolls<R.rolls?' Roll again, or place':' Place'} a Jam${ch.some(c=>c.cat==='DB')?' or the Deadbolt':''}.`;
     return g.rolls<R.rolls?'Tap dice to hold them, or choose a score.':'Choose a score.'}
-  if(g.phase==='over'){const jam=g.cells[g.at].cat==='X',o=jam?'Jam':g.cells[g.at].pts,beat=jam?'clear the Jam':'beat '+o;if(p)return `Replace the ${o} in ${POS[g.at]} with ${p.code}, ${p.pts}?`;
+  if(g.phase==='over'){const jam=g.cells[g.at].cat==='X',o=jam?'Jam':g.cells[g.at].pts,beat=jam?'clear the Jam':'beat '+o;if(p)return `Replace the ${o} in ${POS[g.at]} with ${full(p)}, ${p.pts}?`;
     if(G.canHold(g))return ch.length?`Hold dice and roll once more, or choose a score to ${beat}.`:`Hold any dice and roll once more to ${beat}.`;
     return ch.length?`Choose a new score for ${POS[g.at]}, or keep the ${o}.`:jam?'Nothing fits, so the Jam stays.':`Nothing beats ${o}. The cell stays as it was.`}
   if(G.canKey(g))return `No Jams, so the Keyhole is open! One extra turn to score ${either(unused())}, plus ${R.keyhole}.${g.tokens?' Use any tokens first.':''}`;
