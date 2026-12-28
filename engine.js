@@ -1,8 +1,8 @@
 // Locksmith rules (Ruleset v2). A port of the Swift package LocksmithRules, move for move.
 (root => {
-const R = { rolls: 3, tumbleFrom: 2, faceCap: 40, fourExtra: 10, FH: 25, LK: 50, SS: 30, LS: 40, LO: 35, loMax: 12, HI: 35, hiMin: 24,
-  clean: 15, match: 25, esc: 30, escDB: 20, key: 40, keyMin: 20, dbKey: 20, tokens: 2, tokenPts: 10, tokenRolls: 2,
-  ranks: [[460, 'Master Locksmith'], [380, 'Safecracker'], [300, 'Tumbler'], [0, 'Apprentice']] };
+const R = { rolls: 3, tumbleFrom: 2, faceCap: 40, fourExtra: 10, FH: 25, LK: 50, SS: 30, LS: 40, LO: 30, loMax: 12, HI: 35, hiMin: 24,
+  clean: 15, match: 25, esc: 30, escDB: 20, key: 40, keyMin: 20, dbKey: 20, tokens: 2, keyhole: 25, tokenPts: 10, tokenRolls: 2,
+  ranks: [[490, 'Master Locksmith'], [380, 'Safecracker'], [300, 'Tumbler'], [0, 'Apprentice']] };
 const POS = ['A1', 'B1', 'C1', 'A2', 'B2', 'C2', 'A3', 'B3', 'C3'];
 const LINES = { R1: [0, 1, 2], R2: [3, 4, 5], R3: [6, 7, 8], CA: [0, 3, 6], CB: [1, 4, 7], CC: [2, 5, 8] };
 const AMBER = new Set(['SS', 'LS', 'LO', 'HI', 'LP']);
@@ -60,7 +60,19 @@ const used = g => new Set(g.cells.filter(Boolean).map(c => c.cat));
 const values = (g, turn, roll) => g.fixed?.turns?.[turn - 1]?.[roll - 1] || seeded(g.seed, turn * 100 + roll);
 // A token's rolls. fixed.over[token][roll] sets them in tests.
 const tokenValues = (g, roll) => { const n = R.tokens - g.tokens; return g.fixed?.over?.[n - 1]?.[roll - 1] || seeded(g.seed, 1000000 + n + 10 * (roll - 1)); };
+// The Keyhole: one extra turn once the board is full, if it has no Jam.
+// g.hole is missing until it's tried, 'on' during the try, then the score placed there, or 'miss'.
 const G = {
+  canKey: g => g.phase === 'full' && !g.hole && !g.cells.some(c => c.cat === 'X'),
+  tryKey(g) { if (!G.canKey(g)) return false; Object.assign(g, { hole: 'on', turn: 10, phase: 'ready' }); return G.roll(g); },
+  /** Pass null to leave it empty, once the rolls are used and nothing fits. */
+  canLeave: g => g.hole === 'on' && g.rolls === R.rolls && !G.choices(g).length,
+  fill(g, code) {
+    if (g.hole !== 'on') return false;
+    const c = G.choices(g).find(o => o.code === code);
+    if (!c && !(code === null && G.canLeave(g))) return false;
+    Object.assign(g, { hole: c || 'miss', phase: 'full', turn: 9, dice: [], rolls: 0, tumbled: false, held: [], undo: null }); return true;
+  },
   canHold: g => (g.phase === 'rolling' && g.rolls < R.rolls) || (g.phase === 'over' && g.rolls > 0 && g.rolls < R.tokenRolls),
   canRoll: g => g.phase === 'ready' || (G.canHold(g) && g.held.length < 5),
   roll(g) {
@@ -87,6 +99,7 @@ const G = {
     if (g.phase === 'rolling') {
       const s = options(g.dice, g.tumbled).filter(o => !u.has(o.cat)), jam = !s.length;
       s.sort((a, b) => b.pts - a.pts || (a.code < b.code ? -1 : 1));
+      if (g.hole === 'on') return s;
       if (!u.has('DB')) s.push({ cat: 'DB', code: 'DB', pts: 0, t: false });
       if (jam) s.push({ cat: 'X', code: 'X', pts: 0, t: false });
       return s;
@@ -98,13 +111,13 @@ const G = {
     return [];
   },
   place(g, code, at) {
-    const c = g.phase === 'rolling' && G.choices(g).find(o => o.code === code);
+    const c = g.phase === 'rolling' && !g.hole && G.choices(g).find(o => o.code === code);
     if (!c || !(at in g.cells) || g.cells[at]) return false;
     g.cells[at] = c; Object.assign(g, { dice: [], rolls: 0, tumbled: false, held: [], undo: null });
     if (g.cells.every(Boolean)) g.phase = 'full'; else { g.turn++; g.phase = 'ready'; }
     return true;
   },
-  canOverwrite: (g, at) => (g.phase === 'ready' || g.phase === 'full') && g.tokens > 0 && !!g.cells[at] && g.cells[at].cat !== 'DB',
+  canOverwrite: (g, at) => !g.hole && (g.phase === 'ready' || g.phase === 'full') && g.tokens > 0 && !!g.cells[at] && g.cells[at].cat !== 'DB',
   spend(g, at) {
     if (!G.canOverwrite(g, at)) return false;
     g.tokens--; g.dice = tokenValues(g, 1);
@@ -123,7 +136,8 @@ const G = {
     const cells = sum(g.cells.map(c => c?.pts || 0));
     const lines = sum(Object.values(LINES).map(l => l.every(i => g.cells[i]) ? bonus(l.map(i => g.cells[i]))?.pts || 0 : 0));
     const tokens = g.tokens * R.tokenPts;
-    return { cells, lines, tokens, total: cells + lines + tokens };
+    const hole = g.hole?.cat ? g.hole.pts + R.keyhole : 0;
+    return { cells, lines, tokens, hole, total: cells + lines + tokens + hole };
   },
   rank: total => R.ranks.find(([min]) => total >= min)[1],
 };
@@ -148,7 +162,7 @@ function lamp(cells, line) {
 }
 // ---- Tips: when would a Tumble or a token be worth it?
 // Roughly what each category tends to earn, so a tip doesn't waste a valuable one on a poor score.
-const WORTH = { face: 25, '3K': 22, '4K': 20, FH: 19, LK: 12, SS: 25, LS: 21, LO: 20, HI: 25, LP: 22 };
+const WORTH = { face: 25, '3K': 22, '4K': 20, FH: 19, LK: 12, SS: 25, LS: 21, LO: 17, HI: 25, LP: 22 };
 const cost = cat => cat === 'DB' ? 6 : 0.6 * (WORTH[cat] || 0);
 const through = at => Object.keys(LINES).filter(l => LINES[l].includes(at));
 // A finished line counts in full. One with a single gap counts for half of what it could still earn.
@@ -169,6 +183,15 @@ function bestPlacement(g, choices) {
 /** After the last roll: the category a Tumble could make, if that clearly beats every score on offer. */
 function tumbleTip(g) {
   if (!G.canTumble(g) || g.rolls < R.rolls) return null;
+  if (g.hole === 'on') {
+    // Only the points matter here: there are no lines, and nothing left to save.
+    const was = used(g), now = G.choices(g)[0], old = now ? now.pts + R.keyhole : 0; let top = null;
+    g.dice.forEach((_, i) => [1, -1].forEach(step => {
+      const d = [...g.dice]; d[i] = (d[i] - 1 + step + 6) % 6 + 1;
+      options(d, true).forEach(o => { if (!was.has(o.cat) && o.pts > (top?.pts ?? -1)) top = o; });
+    }));
+    return top && top.pts + R.keyhole >= old + 4 ? { cat: top.cat, code: top.code, gain: top.pts + R.keyhole - old } : null;
+  }
   const now = bestPlacement(g, G.choices(g)).value, u = used(g), after = new Map();
   g.dice.forEach((_, i) => [1, -1].forEach(step => {
     const d = [...g.dice]; d[i] = (d[i] - 1 + step + 6) % 6 + 1;

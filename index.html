@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Locksmith web test</title>
-<meta name="claude:search" content="Playable web version of Locksmith, a solo dice game on a 3 by 3 vault door. Roll and hold five dice, place scores in cells, earn row and column bonuses, and open the vault for a rank. Dark red enamel, steel and brass look. Also: solo dice puzzle, score grid game.">
+<meta name="claude:search" content="Playable web version of Locksmith, a solo dice game on a 3 by 3 vault door. Roll and hold five dice, place scores in cells, try for a tenth score in the Keyhole, earn row and column bonuses, and open the vault for a rank. Dark red enamel, steel and brass look. Also: solo dice puzzle, score grid game.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link href="https://fonts.googleapis.com/css2?family=Bevan&family=Libre+Franklin:wght@500;700&display=swap" rel="stylesheet">
 <style>
@@ -53,6 +53,8 @@ body:has(#nl-badge-frame) .acts{padding-bottom:68px}
 .found{display:flex;align-items:center;gap:10px;width:100%;margin:8px 0;padding:6px 12px 6px 8px;border:2px solid #33e673;border-radius:12px;background:#2a0f10;color:var(--cream);font-size:14px;text-align:left;line-height:1.3}.found strong{display:block;font-size:17px;color:#5fec92}
 .chest{grid-column:1/-1;width:100%;min-height:46px;border:2px solid #b8842f;border-radius:9px;background:#2a0f10;color:var(--brass);font-weight:700;font-size:15px;margin-bottom:8px}
 .goals{list-style:none;margin:10px 0 0;padding:0}.goals li{display:flex;align-items:center;gap:10px;border-top:1px solid #74484a;padding:6px 0;font-size:14px;line-height:1.3}.goals span{flex:1}.goals b{display:block;font-size:16px}.goals .got b{color:var(--brass)}.goals em{font-style:normal;font-weight:700;font-size:13px;color:#5fec92}
+.hole{display:flex;flex-direction:column;align-items:center;justify-content:center;align-self:center;justify-self:center;width:44px;height:44px;border-radius:50%;border:2px solid #b8842f;background:#2b1a17;color:var(--ink);font:400 10px/1.05 Bevan,Rockwell,serif}.hole b{font-size:15px}.hole svg{width:18px;height:26px;fill:#8d6f4a}
+.hole.shut{border-color:#e8231c}.hole.shut svg{fill:#a5241f}.hole.ready,.hole.on,.hole.full{background:linear-gradient(#ffe099,#f0bd61,#bd7d29)}.hole.ready svg,.hole.on svg{fill:var(--ink)}.hole.ready,.hole.on{box-shadow:0 0 14px #ffb928;animation:pulse 2.4s ease-in-out infinite}.hole.on.pre{box-shadow:0 0 0 3px #fff;animation:none}
 .parts{display:flex;gap:8px;margin:8px 0}.parts span{flex:1;background:#4a1417;border-radius:12px;padding:5px;font-size:13px;line-height:1.3}.res .parts b{display:block;font-size:19px;line-height:1.2;color:inherit}
 .res .stamp{display:table;margin:14px auto 12px;padding:7px 18px;border-radius:10px;background:linear-gradient(#ffe099,#f0bd61,#bd7d29);outline:1px solid #2a0c0880;outline-offset:-4px;color:var(--ink);font-size:23px;transform:rotate(-3deg)}
 /* While the score counts up, the rest waits. Then the rank is stamped on. */
@@ -77,7 +79,7 @@ dialog pre{font:16px/1.35 system-ui,sans-serif;white-space:pre-wrap;overflow-wra
 const {R,POS,LINES,AMBER,G,newGame,lamp,tumbleTip,tokenTip}=LK,$=i=>document.getElementById(i),app=$('app'),dlg=$('dlg');
 const NAMES={face:'1s–6s, once','3K':'Three kind','4K':'Four kind',FH:'Full house',LK:'Lockout',SS:'Short straight',LS:'Long straight',LO:'Underlock',HI:'Overlock',LP:'Lockpick',DB:'Deadbolt',X:'Jam'};
 const SPOT={1:[4],2:[2,6],3:[2,4,6],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
-const KEY='locksmith-web-1';
+const KEY='locksmith-web-1',TRIAL='locksmith-keyhole-1',MOVED='locksmith-keyhole-moved';
 let g=fresh(),scores=[],stamp=0,touched=false,store=null,ui={},shown=null,rolling=[];
 function fresh(){const a=new BigUint64Array(1);crypto.getRandomValues(a);const n=newGame(a[0]);n.id=Date.now().toString(36)+a[0].toString(36).slice(0,6);return n}
 
@@ -109,7 +111,7 @@ const LESSON=[
   ['Vault Match, +25. Every score in Column A is blue. All amber works too.','more','CA'],
   ['Clean Line, +15. Column C has mixed colours in no order, but none of its scores were tumbled.','more','CC'],
   ['No bonus. Row 3 has mixed colours in no order, and the T marks a tumbled score. A Tumble turns one die up or down by one, but halves the score.','more','R3'],
-  ['Now you know every bonus! Fill all nine cells to open the vault. Rules covers the rest.','end']];
+  ['Now you know every bonus! Fill all nine cells without a Jam and the Keyhole gives you one extra turn. Rules covers the rest.','end']];
 // The example board: which score, from which dice, and whether it was tumbled.
 const LESSON_BOARD=[['FH',[5,2,5,2,2],false],['SS',[2,3,5,4,2],false],['HI',[6,5,5,6,3],false],['3s',[3,3,1,6,4],false],['LK',[5,5,5,5,5],false],['3K',[4,4,4,1,3],false],['4K',[4,4,4,4,2],true],['LO',[1,2,2,3,1],false],['LP',[6,5,2,4,1],false]].map(([code,dice,t])=>LK.options(dice,t).find(o=>o.code===code));
 const LESSON_DICE=[[[5,2,5,2,6],[5,2,5,2,2]],[[2,3,6,4,6],[2,3,5,4,2]],[[6,2,5,6,1],[6,1,5,6,3],[6,5,5,6,3]],];
@@ -120,11 +122,13 @@ let day=null,park=null;
 const today=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`};
 const dayName=t=>new Date(t+'T12:00').toLocaleDateString('en-GB',{day:'numeric',month:'long'}),played=t=>scores.find(s=>s.daily===t);
 function freshDay(t){const n=newGame(LK.dailySeed(...t.split('-').map(Number)));n.id='daily-'+t;n.daily=t;return n}
+// Scores from before the Keyhole have no `hole`. They keep the rank they earned, when Master Locksmith was 460.
+const rankOf=s=>s.hole===undefined&&s.total>=460?R.ranks[0][1]:G.rank(s.total);
 // A small picture of the board that hides the dice and the scores.
 function shareText(s){
   const cells=cellsOf(s);
   const box=c=>c.cat==='X'?'❌':c.cat==='DB'?'⬜':AMBER.has(c.cat)?'🟧':'🟦',bolt=l=>{const c=LINES[l].map(i=>cells[i]);return c.some(x=>x.cat==='X')?'🔴':LK.bonus(c)?'🟡':'⚫'};
-  return `Locksmith Daily Vault, ${dayName(s.daily)}\n🔓 ${s.total}, ${G.rank(s.total)}\n\n${['R1','R2','R3'].map(l=>LINES[l].map(i=>box(cells[i])).join('')+bolt(l)).join('\n')}\n${['CA','CB','CC'].map(bolt).join('')}\n\n${SITE}`}
+  return `Locksmith Daily Vault, ${dayName(s.daily)}\n🔓 ${s.total}, ${rankOf(s)}\n\n${['R1','R2','R3'].map(l=>LINES[l].map(i=>box(cells[i])).join('')+bolt(l)).join('\n')}\n${['CA','CB','CC'].map(bolt).join('')}${s.key?'🔑':''}\n\n${SITE}`}
 // ---- Treasures: each goal, once met, puts one in the vault for good. They're worked out from past scores, so nothing extra is saved.
 // `b` is the finished board: its cells, its line bonuses and the total.
 const count=(b,name)=>b.won.filter(x=>x.name===name).length,hasAll=(b,...c)=>c.every(k=>b.cells.some(x=>x.cat===k));
@@ -206,16 +210,25 @@ function lampHTML(l,cells){
   const n=(l[0]==='R'?'Row ':'Column ')+l[1],t={off:'',one:'max '+s.pts,won:'+'+s.pts,none:'0',jam:'jam'}[s.state];
   const say={off:'no bonus yet',one:'one cell left, up to '+s.pts,won:s.name+', '+s.pts,none:'no bonus',jam:'jammed'}[s.state];
   return `<button class="lamp ${s.state}${isNew?' new':''}" data-a="info" data-n="${l}" aria-label="${n}: ${say}"><i></i>${t}</button>`}
+// The Keyhole sits in the corner of the door, where the two rows of lamps meet.
+function holeHTML(){
+  const p=g.hole==='on'?chosen():g.hole?.cat?g.hole:null,jam=g.cells.some(c=>c?.cat==='X');
+  const k=p?(g.hole==='on'?'on pre':'full'):g.hole==='on'?'on':g.hole==='miss'?'':jam?'shut':G.canKey(g)?'ready':'';
+  const say=p?`${p.code} ${p.pts}`:g.hole==='on'?'open, waiting for a score':g.hole==='miss'?'empty':jam?'shut by a Jam':G.canKey(g)?'ready to try':'waits for a full board without a Jam';
+  return `<button class="hole ${k}" data-a="info" data-n="hole" aria-label="Keyhole: ${say}">${p?`${p.code}<b>${p.pts}</b>`:'<svg viewBox="0 0 18 26" aria-hidden="true"><path d="M9 1a7 7 0 0 0-3.6 13L3 25h12l-2.4-11A7 7 0 0 0 9 1z"/></svg>'}</button>`}
+const unused=()=>Object.keys(NAMES).filter(c=>!['DB','X'].includes(c)&&!g.cells.some(x=>x?.cat===c)).map(c=>ABOUT[c][0]);
+const full=c=>c.cat==='face'?c.code:c.cat==='X'?'a Jam':c.cat==='DB'?'the Deadbolt':ABOUT[c.cat][0]; // the 5s, or the score's whole name
+const either=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' or '+a.at(-1);
 // The little notes for the strip and the lamps: a name, then a few words.
 const ABOUT={face:['1s to 6s','Pick one number. Matching dice, added up and doubled.'],'3K':['Three of a kind','All five dice added up.'],'4K':['Four of a kind',`All five dice added up, plus ${R.fourExtra}.`],
   FH:['Full House',`Three of one number and two of another. Scores ${R.FH}.`],LK:['Lockout',`Five of a kind. Scores ${R.LK}.`],SS:['Short Straight',`Four in a row. Scores ${R.SS}.`],LS:['Long Straight',`Five in a row. Scores ${R.LS}.`],
   LO:['Underlock',`Dice total ${R.loMax} or less. Scores ${R.LO}.`],HI:['Overlock',`Dice total ${R.hiMin} or more. Scores ${R.HI}.`],LP:['Lockpick','Any dice, added up.'],DB:['Deadbolt','Scores 0, but its lines can still earn bonuses.']};
 const WHY={'Clean Line':'No tumbled scores.','Vault Match':'All one colour.','Escalation':'Scores rise or fall all the way.','Golden Key':'A big score, and every cell worth 20 or more.'};
 function about(n){
+  if(n==='hole')return ['Keyhole',g.hole==='on'?`Your extra turn. Any score you haven't used, plus ${R.keyhole}.`:g.hole==='miss'?'Nothing fitted this time.':g.hole?`${full(g.hole)} ${g.hole.pts}, plus ${R.keyhole}.`:g.cells.some(c=>c?.cat==='X')?'A Jam has shut it.'+(g.tokens?' A token could clear the Jam.':''):G.canKey(g)?`Open! One extra turn for a score you haven't used, plus ${R.keyhole}.`:'Fill all nine cells without a Jam to open it.'];
   if(ABOUT[n]){const [name,text]=ABOUT[n];return [name,text+(g.cells.some(c=>c?.cat===n)?' Already used.':'')]}
   const cells=preview(),s=lamp(cells,n),gaps=LINES[n].filter(i=>!cells[i]).length;
   return [(n[0]==='R'?'Row ':'Column ')+n[1],{off:'Fill all three cells for a chance of a bonus.',one:`One cell left. It can still earn up to ${s.pts}.`,won:`${s.name}, +${s.pts}. ${WHY[s.name]}`,none:gaps?'No bonus left to win here.':'Full, but no bonus.',jam:'A Jam stops any bonus here.'}[s.state]]}
-const full=c=>c.cat==='face'?c.code:c.cat==='X'?'a Jam':c.cat==='DB'?'the Deadbolt':ABOUT[c.cat][0]; // the 5s, or the score's whole name
 const info=$('info');let asked=null;
 function hideInfo(){info.textContent='';asked=null}
 function showInfo(n,el){
@@ -250,15 +263,16 @@ function tip(){
     const t=tumbleTip(g);if(t)return {act:'tumble',text:`Tip: a Tumble could make ${full(t)} and gain you points.`};
     return either&&g.rolls===R.rolls?db:null}
   if(ui.pick)return null;
-  if(g.phase==='ready'||g.phase==='full'){const t=tokenTip(g);return t&&{act:'token',text:`Tip: on average, a token on your ${plate(t.at)} gains more than its 10 point cost.`}}
+  if(g.phase==='ready'||g.phase==='full'){const t=tokenTip(g);const last=t&&g.phase==='full'&&g.cells[t.at].cat==='X'&&g.cells.filter(c=>c.cat==='X').length===1;return t&&{act:'token',text:last?'Tip: use a token on your Jam. If you clear it, the Keyhole opens.':`Tip: on average, a token on your ${plate(t.at)} gains more than its 10 point cost.`}}
   return null}
 function hint(){
   if(step>=0)return want()[0];
   if(ui.mode==='tumble')return ui.die==null?'Tap the die to turn. A 1 can turn down to a 6, and a 6 up to a 1.':"Turn it up or down one. This turn's score is halved.";
   if(ui.mode==='token')return ui.at==null?'Tap a filled cell to roll again for it.':`Spend a token on your ${plate(ui.at)}? You get two rolls to beat it.`;
   const ch=G.choices(g),p=chosen();
+  if(g.hole==='on')return p?`${full(p)} in the Keyhole: ${p.pts} + ${R.keyhole} = ${p.pts+R.keyhole} points.`:ch.length?g.rolls<R.rolls?'It fits! Choose it, or roll again for more.':'It fits! Choose a score for the Keyhole.':G.canLeave(g)?`Nothing fits the Keyhole${G.canTumble(g)?', unless a Tumble helps':''}.`:`Still needed: ${either(unused())}. Hold dice and roll again.`;
   if(g.phase==='ready'&&g.daily)return g.turn===1?`Daily Vault, ${dayName(g.daily)}. You get one try. Roll to start.`:`Daily Vault: roll to start turn ${g.turn}.`;
-  if(g.phase==='ready')return g.turn===1?(scores.length?'Roll the dice to start.':'New here? Take the first lesson, or roll to start.'):`Roll to start turn ${g.turn}.`;
+  if(g.phase==='ready')return g.turn===1?(scores.length?scores.some(s=>s.hole!==undefined)?'Roll the dice to start.':'New: fill all nine cells without a Jam to try the Keyhole. Roll to start.':'New here? Take the first lesson, or roll to start.'):`Roll to start turn ${g.turn}.`;
   if(g.phase==='rolling'){
     if(p&&ui.at==null)return p.cat==='face'?`${full(p)} uses your only 1s–6s score this game. Tap a cell to place it.`:`Now tap an empty cell for ${full(p)}.`;
     if(p)return p.cat==='X'?`A Jam in ${POS[ui.at]} stops bonuses on its row and column.`:`Lock it in ${POS[ui.at]}, or tap another cell.`;
@@ -267,6 +281,9 @@ function hint(){
   if(g.phase==='over'){const jam=g.cells[g.at].cat==='X',o=jam?'Jam':g.cells[g.at].pts,beat=jam?'clear the Jam':'beat '+o;if(p)return `Replace the ${o} in ${POS[g.at]} with ${full(p)}, ${p.pts}?`;
     if(G.canHold(g))return ch.length?`Hold dice and roll once more, or choose a score to ${beat}.`:`Hold any dice and roll once more to ${beat}.`;
     return ch.length?`Choose a new score for ${POS[g.at]}, or keep the ${o}.`:jam?'Nothing fits, so the Jam stays.':`Nothing beats ${o}. The cell stays as it was.`}
+  if(G.canKey(g))return `No Jams, so the Keyhole is open! One extra turn to score ${either(unused())}, plus ${R.keyhole}.${g.tokens?' Use any tokens first.':''}`;
+  if(g.hole)return g.hole==='miss'?'The Keyhole stays empty. Open the vault.':`The Keyhole turns! ${full(g.hole)} earns ${g.hole.pts+R.keyhole}. Open the vault.`;
+  const jams=g.cells.filter(c=>c.cat==='X').length;if(jams&&jams<=g.tokens)return `Replace your ${jams>1?'Jams':'Jam'} with ${jams>1?'tokens':'a token'} to open the Keyhole, or open the vault.`;
   return g.tokens?'Board full. Spend a token, or open the vault.':'Board full. Open the vault.'}
 const untouched=x=>x.phase==='ready'&&x.turn===1;
 function acts(){
@@ -279,39 +296,43 @@ function acts(){
   const token=btn('token','Use a token',{off:!g.cells.some((c,i)=>G.canOverwrite(g,i))});
   switch(g.phase){
     case'ready':return(untouched(g)?(g.daily?btn('leave','Not now'):btn('lesson','First lesson')):token)+btn('roll','Roll',{m:1});
-    case'rolling':if(ui.pick)return btn('clear','Undo')+btn('lock','Lock it in',{m:1,off:ui.at==null});
+    case'rolling':if(g.hole&&G.canLeave(g))return btn('empty','Leave it empty',{m:!G.canTumble(g)})+(G.canUndoTumble(g)?btn('untumble','Undo Tumble'):G.canTumble(g)?btn('tumble','Tumble',{m:1}):'');
+      if(g.hole&&ui.pick)return btn('clear','Undo')+btn('lock','Turn the key',{m:1});
+      if(ui.pick)return btn('clear','Undo')+btn('lock','Lock it in',{m:1,off:ui.at==null});
       return(G.canUndoTumble(g)?btn('untumble','Undo Tumble'):btn('tumble','Tumble',{off:!G.canTumble(g)}))+btn('roll','Roll again',{m:1,off:!G.canRoll(g)});
     case'over':if(ui.pick)return btn('clear','Undo')+btn('replace','Replace',{m:1});
       if(G.canHold(g))return btn('old','Keep old')+btn('roll','Roll again',{m:1,off:!G.canRoll(g)});
       return btn('old','Keep old',{m:!G.choices(g).length})+(G.choices(g).length?btn('replace','Replace',{m:1,off:!ui.pick}):'');
-    case'full':return token+btn('open','Open the vault',{m:1});
+    case'full':if(G.canKey(g))return token+btn('key','Try the Keyhole',{m:1});
+      return (g.hole?'':token)+btn('open','Open the vault',{m:1});
     default:if(g.daily)return btn('leave',park.phase==='done'||untouched(park)?'New game':'Back to my game')+btn('share','Share',{m:1});
       return btn('scores','Past scores')+btn('new','Play again',{m:1})}}
 // What the end screen adds: how near the next rank was, your best score, and the line that earned the most.
 function ending(s){
-  const CLOSE=20,pts=n=>n===1?'1 point':n+' points',next=[...R.ranks].reverse().find(([from])=>from>s.total),gap=next&&next[0]-s.total;
+  const CLOSE=20,pts=n=>n===1?'1 point':n+' points',next=rankOf(scores.find(x=>x.id===g.id)||s)!==R.ranks[0][1]&&[...R.ranks].reverse().find(([from])=>from>s.total),gap=next&&next[0]-s.total;
   const before=scores.filter(x=>x.id!==g.id).map(x=>x.total),old=before.length?Math.max(...before):null,row=(t,big)=>`<p${big?' class="big"':''}>${t}</p>`;
   let top=null;for(const l in LINES){const b=LK.bonus(LINES[l].map(i=>g.cells[i]));if(b&&b.pts>(top?.pts||0))top={l,...b}}
   return(next?row(`${gap<=CLOSE?'So close! ':''}${pts(gap)} from ${next[1]}`,gap<=CLOSE):'')
     +row(old===null?"Your first score. That's the one to beat.":s.total>old?`New best score! Your old best was ${old}.`:s.total===old?'That equals your best score.':old-s.total<=CLOSE?`Only ${old-s.total} short of your best, ${old}.`:`Your best is ${old}.`,old!==null&&s.total>old)
+    +(g.hole?.cat?row(`Keyhole: ${full(g.hole)} ${g.hole.pts} + ${R.keyhole}`):g.hole?row('The Keyhole stayed empty this time.'):g.cells.some(c=>c.cat==='X')?row('A Jam kept the Keyhole shut.'):'')
     +(top?row(`Best line: ${top.l[0]==='R'?'Row':'Column'} ${top.l[1]}, ${top.name} +${top.pts}`):'')}
 // The end of a game: the total adds up through cells, lines and tokens, then the rank lands. Any tap skips to the end.
 let counting=false,frame=0;
 function countUp(s){
   const box=app.querySelector('.res'),big=box.querySelector('.total'),small=[...box.querySelectorAll('.parts b')],began=performance.now();let at=.1;
-  const steps=[s.cells,s.lines,s.tokens].map(pts=>{const x={pts,from:at,to:at};if(pts){x.to=at+Math.min(.3+pts/400,.9);at=x.to+.15}return x});
+  const steps=[s.cells,s.lines,s.tokens,...(g.hole?[s.hole]:[])].map(pts=>{const x={pts,from:at,to:at};if(pts){x.to=at+Math.min(.3+pts/400,.9);at=x.to+.15}return x});
   box.classList.add('counting');
   const tick=()=>{const t=(performance.now()-began)/1000,n=steps.map(x=>t<x.from?0:t>=x.to?x.pts:Math.floor(x.pts*(t-x.from)/(x.to-x.from)));
-    big.textContent=n[0]+n[1]+n[2];small.forEach((b,i)=>b.textContent=n[i]);
+    big.textContent=n.reduce((a,b)=>a+b);small.forEach((b,i)=>b.textContent=n[i]);
     if(t<at+.1)frame=requestAnimationFrame(tick);else{box.classList.remove('counting');box.classList.add('landed')}};
   tick()}
 function draw(){
   cancelAnimationFrame(frame);
   const f=document.activeElement?.dataset?.a&&app.contains(document.activeElement)?`[data-a="${document.activeElement.dataset.a}"]`+(document.activeElement.dataset.n!=null?`[data-n="${document.activeElement.dataset.n}"]`:''):'';
   const cells=preview(),s=G.score(g),done=g.phase==='done',found=done?newTreasures():null;now={};tipped=tip();marked=done?[]:step>=0?(want()[1]==='cell'?[want()[2]]:LINES[want()[2]]||[]):[suggested()];
-  app.innerHTML=`<header><button data-a="menu">${g.daily&&step<0?'Back':'New'}</button><div>Turn<b>${g.turn}/9</b></div><div>Roll<b>${g.rolls}/${g.phase==='over'?R.tokenRolls:R.rolls}</b></div><div>Tokens<b>${g.tokens}</b></div><div>Score<b>${s.cells+s.lines}</b></div><button data-a="scores">Scores</button><button data-a="rules">Rules</button></header>
-  ${done?`<div class="res side"><div>${safe(treasuresFrom(scores),found)}<b class="total">${s.total}</b><div class="parts"><span><b>${s.cells}</b>Cells</span><span><b>${s.lines}</b>Lines</span><span><b>${s.tokens}</b>Tokens</span></div><b class="stamp">${G.rank(s.total)}</b><div class="late">${[...found].map(i=>`<button class="found" data-a="treasures">${icon(i)}<span><strong>New treasure: ${TREASURES[i][0]}</strong>${TREASURES[i][1]}</span></button>`).join('')}${ending(s)}${g.daily?`<p>Daily Vault, ${dayName(g.daily)}.</p>`:played(today())?'':dailyCard()}</div></div></div>`:''}
-  <div class="door">${[0,1,2].map(r=>[0,1,2].map(c=>cellHTML(cells[r*3+c],r*3+c)).join('')+lampHTML('R'+(r+1),cells)).join('')}${['CA','CB','CC'].map(l=>lampHTML(l,cells)).join('')}</div>
+  app.innerHTML=`<header><button data-a="menu">${g.daily&&step<0?'Back':'New'}</button><div>Turn<b>${g.hole==='on'?'Key':g.turn+'/9'}</b></div><div>Roll<b>${g.rolls}/${g.phase==='over'?R.tokenRolls:R.rolls}</b></div><div>Tokens<b>${g.tokens}</b></div><div>Score<b>${s.cells+s.lines+s.hole}</b></div><button data-a="scores">Scores</button><button data-a="rules">Rules</button></header>
+  ${done?`<div class="res side"><div>${safe(treasuresFrom(scores),found)}<b class="total">${s.total}</b><div class="parts"><span><b>${s.cells}</b>Cells</span><span><b>${s.lines}</b>Lines</span><span><b>${s.tokens}</b>Tokens</span>${g.hole?`<span><b>${s.hole}</b>Keyhole</span>`:''}</div><b class="stamp">${rankOf(scores.find(x=>x.id===g.id)||s)}</b><div class="late">${[...found].map(i=>`<button class="found" data-a="treasures">${icon(i)}<span><strong>New treasure: ${TREASURES[i][0]}</strong>${TREASURES[i][1]}</span></button>`).join('')}${ending(s)}${g.daily?`<p>Daily Vault, ${dayName(g.daily)}.</p>`:played(today())?'':dailyCard()}</div></div></div>`:''}
+  <div class="door">${[0,1,2].map(r=>[0,1,2].map(c=>cellHTML(cells[r*3+c],r*3+c)).join('')+lampHTML('R'+(r+1),cells)).join('')}${['CA','CB','CC'].map(l=>lampHTML(l,cells)).join('')}${step<0?holeHTML():''}</div>
   ${done?'':`<div class="side"><p id="hint" aria-live="polite"${tipped?' class="tip"':''}>${tipped?tipped.text:hint()}</p>${step>=0&&g.phase==='full'?'':`<div class="tray">${step<0&&!g.daily&&untouched(g)?dailyCard():g.dice.map(dieHTML).join('')}</div>`}${card(g.cells)}
   <div class="picks">${step<0&&!g.daily&&untouched(g)&&scores.length?`<button class="chest" data-a="treasures">Your treasures: ${treasuresFrom(scores).size} of 12</button>`:ui.mode?'':G.choices(g).map(c=>`<button class="pick${want()?.[1]==='pick'&&want()[2]===c.code?' tipat':''}${AMBER.has(c.cat)?' am':c.cat==='DB'||c.cat==='X'?' sp':''}${ui.pick===c.code?' on':''}" data-a="pick" data-n="${c.code}"${(c.cat==='DB'&&tipped?.act==='deadbolt')?' data-tip':''} aria-pressed="${ui.pick===c.code}"><b>${c.code} ${c.pts}</b>${NAMES[c.cat]}</button>`).join('')}</div></div>`}
   <div class="acts">${acts()}</div>`;
@@ -325,14 +346,15 @@ const DO={
   pick(c){ui.pick=ui.pick===c?null:c;if(!ui.pick)ui.at=null},
   cell(n){n=+n;if(ui.mode==='token'){if(G.canOverwrite(g,n))ui.at=n}else if(g.phase==='rolling'&&ui.pick&&!g.cells[n])ui.at=n},
   clear(){ui={}},stop(){ui={}},
-  lock(){if(ui.at!=null&&G.place(g,ui.pick,ui.at)){ui={};return 1}},
+  key(){if(G.tryKey(g)){ui={};rolling=all();return 1}},empty(){if(G.fill(g,null)){ui={};return 1}},
+  lock(){if(g.hole){if(ui.pick&&G.fill(g,ui.pick)){ui={};return 1}return}if(ui.at!=null&&G.place(g,ui.pick,ui.at)){ui={};return 1}},
   tumble(){if(G.canTumble(g))ui={mode:'tumble',die:null}},
   up(){if(G.tumble(g,ui.die,1)){ui={};return 1}},down(){if(G.tumble(g,ui.die,-1)){ui={};return 1}},
   untumble(){if(G.undoTumble(g)){ui={};return 1}},
   token(){ui={mode:'token',at:null}},
   spend(){if(ui.at!=null&&G.spend(g,ui.at)){ui={};rolling=all();return 1}},
   old(){if(G.settle(g,null)){ui={};return 1}},replace(){if(ui.pick&&G.settle(g,ui.pick)){ui={};return 1}},
-  open(){if(!G.finish(g))return;const s=G.score(g),x={id:g.id,when:Date.now(),...s,tokenRolls:R.tokenRolls,...(g.daily&&{daily:g.daily}),board:g.cells.map(c=>c.code+':'+c.pts+(c.t?'T':'')).join(' ')};merge([x]);store?.score(x);counting=true;scrollTo(0,0);return 1},
+  open(){if(!G.finish(g))return;const s=G.score(g),x={id:g.id,when:Date.now(),...s,tokenRolls:R.tokenRolls,...(g.daily&&{daily:g.daily}),...(g.hole?.cat&&{key:g.hole.code+':'+g.hole.pts+(g.hole.t?'T':'')}),board:g.cells.map(c=>c.code+':'+c.pts+(c.t?'T':'')).join(' ')};merge([x]);store?.score(x);counting=true;scrollTo(0,0);return 1},
   new(){dlg.close();g=fresh();ui={};shown=null;scrollTo(0,0);return 1},
   daily(){dlg.close();const t=today(),s=played(t);if(s)return showShare(s);
     if(day?.daily!==t)day=freshDay(t);if(!g.daily)park=g;g=day;ui={};shown=null;scrollTo(0,0);return 1},
@@ -349,18 +371,18 @@ const DO={
   treasures(){const got=treasuresFrom(scores),d=days(scores);
     say(`<h2>Your treasures</h2><p>${got.size===12?'You have all 12. The vault is complete!':`${got.size} of 12. Each goal you meet adds a treasure to your vault for good.`}</p>${safe(got)}<ul class="goals">${TREASURES.map(([name,goal],i)=>`<li class="${got.has(i)?'got':''}">${icon(i,!got.has(i))}<span><b>${name}</b>${goal}${i===7&&!got.has(7)?` (${d} so far)`:''}</span>${got.has(i)?'<em>Earned</em>':''}</li>`).join('')}</ul><div class="acts">${btn('close','Done',{m:1})}</div>`)},
   scores(){const n=scores.length,t=scores.map(s=>s.total);
-    say(`<h2>Past scores</h2><button class="chest" data-a="treasures">Your treasures: ${treasuresFrom(scores).size} of 12</button>${n?`<p>${n} played. Average ${Math.round(t.reduce((a,b)=>a+b)/n)}, best ${Math.max(...t)}.</p>${scores.slice(0,60).map(s=>`<div class="past"><b>${esc(s.total)}</b><span>${G.rank(s.total)}${s.daily?', Daily Vault':''}<br>Cells ${esc(s.cells)}, lines ${esc(s.lines)}, tokens ${esc(s.tokens)}</span><small>${esc(new Date(s.when).toLocaleDateString(undefined,{day:'numeric',month:'short'}))}</small></div>`).join('')}`:'<p>Finish a game and it will show here.</p>'}<div class="acts">${btn('close','Done',{m:1})}</div>`)},
+    say(`<h2>Past scores</h2><button class="chest" data-a="treasures">Your treasures: ${treasuresFrom(scores).size} of 12</button>${n?`<p>${n} played. Average ${Math.round(t.reduce((a,b)=>a+b)/n)}, best ${Math.max(...t)}.</p>${scores.slice(0,60).map(s=>`<div class="past"><b>${esc(s.total)}</b><span>${rankOf(s)}${s.daily?', Daily Vault':''}<br>Cells ${esc(s.cells)}, lines ${esc(s.lines)}, tokens ${esc(s.tokens)}${s.hole?', Keyhole '+esc(s.hole):''}</span><small>${esc(new Date(s.when).toLocaleDateString(undefined,{day:'numeric',month:'short'}))}</small></div>`).join('')}`:'<p>Finish a game and it will show here.</p>'}<div class="acts">${btn('close','Done',{m:1})}</div>`)},
   rules(){const d=a=>'<dl>'+a.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('')+'</dl>';
-    say(`<h2>How to play</h2>${step<0?`<div class="acts">${btn('fromrules','Play the first lesson')}</div>`:''}<p>Each turn, roll up to three times, holding any dice you like. Then put one score in one empty cell. After nine turns the vault opens.</p><p><strong>Tumble:</strong> once a turn, from Roll 2, turn one die up or down by one. A 1 can turn down to a 6, and a 6 up to a 1. That turn's score is halved, rounded down.</p><div class="pic" role="img" aria-label="For example, a 4 turned up to a 5">${dieSVG(4)}<b style="margin-right:4px">→</b>${dieSVG(5)}</div><p><strong>Tips:</strong> the Tumble button glows after your last roll if a Tumble is likely to gain points. The token button glows when, on average, a token would gain more than its 10 points. When nothing fits, the Deadbolt glows if you still have it.</p>
+    say(`<h2>How to play</h2>${step<0?`<div class="acts">${btn('fromrules','Play the first lesson')}</div>`:''}<p>Each turn, roll up to three times, holding any dice you like. Then put one score in one empty cell. After nine turns the vault opens.</p><p><strong>The Keyhole:</strong> there are ten scores but only nine cells. If you fill all nine without a Jam, you get one extra turn to roll a score you haven't used. Its points count, plus 25. There are no line bonuses. You can Tumble, which halves the score but not the 25. Using the Deadbolt is fine. Tokens have to be used before you try the Keyhole, and replacing a Jam with a token opens it again. If nothing fits, you lose nothing.</p><p><strong>Tumble:</strong> once a turn, from Roll 2, turn one die up or down by one. A 1 can turn down to a 6, and a 6 up to a 1. That turn's score is halved, rounded down.</p><div class="pic" role="img" aria-label="For example, a 4 turned up to a 5">${dieSVG(4)}<b style="margin-right:4px">→</b>${dieSVG(5)}</div><p><strong>Tips:</strong> the Tumble button glows after your last roll if a Tumble is likely to gain points. The token button glows when, on average, a token would gain more than its 10 points. When nothing fits, the Deadbolt glows if you still have it.</p>
     <p>The strip under the dice lists every score. Each can be used once, and is crossed off when it has been. Tap any score or lamp to see what it means.</p><h3>Blue scores, once each</h3>${d([['1s–6s','Pick one face, once per game: matching dice × 2, up to 40. After that, all of 1s to 6s are used up.'+dicePic('5s')],['3K','Three of a kind: total of all dice'+dicePic('3K')],['4K','Four of a kind: total of all dice&nbsp;+&nbsp;10'+dicePic('4K')],['FH','Full house: 25'+dicePic('FH')],['LK','Lockout, five of a kind: 50'+dicePic('LK')]])}
-    <h3>Amber scores, once each</h3>${d([['SS','Short straight, four in a row: 30'+dicePic('SS')],['LS','Long straight, five in a row: 40'+dicePic('LS')],['LO','Underlock, total 12 or less: 35'+dicePic('LO')],['HI','Overlock, total 24 or more: 35'+dicePic('HI')],['LP','Lockpick, any dice: total of all dice'+dicePic('LP')]])}
+    <h3>Amber scores, once each</h3>${d([['SS','Short straight, four in a row: 30'+dicePic('SS')],['LS','Long straight, five in a row: 40'+dicePic('LS')],['LO','Underlock, total 12 or less: 30'+dicePic('LO')],['HI','Overlock, total 24 or more: 35'+dicePic('HI')],['LP','Lockpick, any dice: total of all dice'+dicePic('LP')]])}
     <h3>Row and column bonuses, highest one only</h3>${d([['+40','Golden Key: includes a Lockout, Four of a Kind or Long Straight, and every cell is 20 or more'+linePic('HI','4K','LS')],['+30','Escalation: scores rise or fall all the way along'+linePic('LP','3K','LO')],['+25','Vault Match: all blue or all amber'+linePic('FH','5s','3K')],['+15','Clean Line: no tumbled cells'+linePic('SS','3K','HI')]])}
     <h3>Lamps</h3><p>White: one cell left, and the most that line can still earn. Gold: bonus earned. Red: jammed.</p>
     <h3>Deadbolt and Jam</h3><p>The Deadbolt scores 0 and can be placed once. It matches either colour and counts as 20 for the Golden Key. Escalation then uses the other two cells and earns 20.</p><p>If nothing fits, you can place a Jam. It scores 0 and stops every bonus on its row and column.</p>
     <h3>Security Tokens</h3><p>Between turns, or when the board is full, spend a token to try to improve a filled cell. Roll all five dice, hold any you like, then roll once more if you want to. No Tumble. You can only replace the cell with a higher score, and you may keep the old one. Each unused token is worth 10.</p>
     <h3>Daily Vault</h3><p>One game a day, with the same dice for everyone. If you and a friend roll the same dice again on the same roll, you both see the same numbers. You get one try, and can stop and come back until midnight. Share your board afterwards: it shows your colours and bonuses, but not your dice.</p>
     <h3>Treasures</h3><p>There are 12 goals, such as winning all six bolts in one game. Each one you meet adds a treasure to your vault for good. See them all under Scores.</p>
-    <h3>Ranks</h3>${d([['460+','Master Locksmith'],['380+','Safecracker'],['300+','Tumbler']])}<div class="acts">${btn('close','Done',{m:1})}</div>`)}
+    <h3>Ranks</h3>${d([['490+','Master Locksmith'],['380+','Safecracker'],['300+','Tumbler']])}<div class="acts">${btn('close','Done',{m:1})}</div>`)}
 };
 let sharing=null;
 function showShare(s,note='A new vault opens tomorrow.'){sharing=s;say(`<h2>Your Daily Vault</h2><p id="note" role="status">${note}</p><pre>${esc(shareText(s))}</pre><div class="acts">${btn('close','Done')}${btn('share','Share',{m:1})}</div>`)}
@@ -376,6 +398,13 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]'),was=a
   else if(moved)keep();
   draw()});
 
+// The Keyhole began as a trial at its own address, on the same rules as now. Brings its scores across, once.
+function bringTrial(){
+  try{const t=JSON.parse(localStorage.getItem(TRIAL));if(!t||localStorage.getItem(MOVED))return;
+    const have=new Set(scores.map(s=>s.id));merge((Array.isArray(t.scores)?t.scores:[]).filter(s=>!have.has(s?.id)));
+    if(!g.daily&&untouched(g)&&okGame(t.g)&&!t.g.daily&&t.g.phase!=='done')g=t.g;
+    if(!g.daily&&t.day?.daily===today()&&okGame(t.day)&&day?.daily!==today()&&!played(today()))day=t.day;
+    local();localStorage.setItem(MOVED,'1')}catch{}}
 function start(h){
   let s=null;try{s=JSON.parse(localStorage.getItem(KEY))}catch{}
   if(h?.stamp>(s?.stamp||0))s=h;
@@ -383,7 +412,7 @@ function start(h){
     if(s.day?.daily&&okGame(s.day)){day=s.day;
       // Back to the Daily Vault if that's what was on screen, unless it's a finished one from another day.
       if(s.onDay&&(day.phase!=='done'||day.daily===today())){park=g;g=day}}}
-  draw();connect().catch(()=>{})}
+  bringTrial();draw();connect().catch(()=>{})}
 const hot=window.claude?.hot;hot?.snapshot?.(()=>({g:real(),scores,stamp,day,onDay:!!(aside||g).daily}));
 hot?.ready?hot.ready(start):start(hot?.data??{});
 }</script></body></html>
