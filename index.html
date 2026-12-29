@@ -223,12 +223,15 @@ const either=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' or '+a.at(-1);
 const ABOUT={face:['1s to 6s','Pick one number. Matching dice, added up and doubled.'],'3K':['Three of a kind','All five dice added up.'],'4K':['Four of a kind',`All five dice added up, plus ${R.fourExtra}.`],
   FH:['Full House',`Three of one number and two of another. Scores ${R.FH}.`],LK:['Lockout',`Five of a kind. Scores ${R.LK}.`],SS:['Short Straight',`Four in a row. Scores ${R.SS}.`],LS:['Long Straight',`Five in a row. Scores ${R.LS}.`],
   LO:['Underlock',`Dice total ${R.loMax} or less. Scores ${R.LO}.`],HI:['Overlock',`Dice total ${R.hiMin} or more. Scores ${R.HI}.`],LP:['Lockpick','Any dice, added up.'],DB:['Deadbolt','Scores 0, but its lines can still earn bonuses.']};
-const WHY={'Clean Line':'No tumbled scores.','Vault Match':'All one colour.','Escalation':'Scores rise or fall all the way.','Golden Key':'A big score, and every cell worth 20 or more.'};
+// The scores that can earn a Golden Key. A line that only lacks one of them says so, because it looks like it should have won.
+const KEYS='Lockout, Four of a kind or Long Straight';
+const nearKey=c=>c.every(x=>x&&x.cat!=='X'&&(x.cat==='DB'?R.dbKey:x.pts)>=R.keyMin)&&!c.some(x=>['LK','4K','LS'].includes(x.cat));
+const WHY={'Clean Line':'No tumbled scores.','Vault Match':'All one colour.','Escalation':'Scores rise or fall all the way.','Golden Key':`It has a ${KEYS}, and every cell is ${R.keyMin} or more.`};
 function about(n){
   if(n==='hole')return ['Keyhole',g.hole==='on'?`Your extra turn. Any score you haven't used, plus ${R.keyhole}.`:g.hole==='miss'?'Nothing fitted this time.':g.hole?`${full(g.hole)} ${g.hole.pts}, plus ${R.keyhole}.`:g.cells.some(c=>c?.cat==='X')?'A Jam has shut it.'+(g.tokens?' A token could clear the Jam.':''):G.canKey(g)?`Open! One extra turn for a score you haven't used, plus ${R.keyhole}.`:'Fill all nine cells without a Jam to open it.'];
   if(ABOUT[n]){const [name,text]=ABOUT[n];return [name,text+(g.cells.some(c=>c?.cat===n)?' Already used.':'')]}
-  const cells=preview(),s=lamp(cells,n),gaps=LINES[n].filter(i=>!cells[i]).length;
-  return [(n[0]==='R'?'Row ':'Column ')+n[1],{off:'Fill all three cells for a chance of a bonus.',one:`One cell left. It can still earn up to ${s.pts}.`,won:`${s.name}, +${s.pts}. ${WHY[s.name]}`,none:gaps?'No bonus left to win here.':'Full, but no bonus.',jam:'A Jam stops any bonus here.'}[s.state]]}
+  const cells=preview(),s=lamp(cells,n),line=LINES[n].map(i=>cells[i]),gaps=line.filter(c=>!c).length,near=nearKey(line)?` Every cell is ${R.keyMin} or more, but a Golden Key also needs a ${KEYS}.`:'';
+  return [(n[0]==='R'?'Row ':'Column ')+n[1],{off:'Fill all three cells for a chance of a bonus.',one:`One cell left. It can still earn up to ${s.pts}.`,won:`${s.name}, +${s.pts}. ${WHY[s.name]}`,none:gaps?'No bonus left to win here.':'Full, but no bonus.',jam:'A Jam stops any bonus here.'}[s.state]+near]}
 const info=$('info');let asked=null;
 function hideInfo(){info.textContent='';asked=null}
 function showInfo(n,el){
