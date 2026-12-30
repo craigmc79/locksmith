@@ -1,11 +1,12 @@
 // Locksmith rules (Ruleset v2). A port of the Swift package LocksmithRules, move for move.
 (root => {
-const R = { rolls: 3, tumbleFrom: 2, faceCap: 40, fourExtra: 10, FH: 25, LK: 50, SS: 30, LS: 40, LO: 30, loMax: 12, HI: 35, hiMin: 24,
+const R = { rolls: 3, tumbleFrom: 2, faceCap: 40, fourExtra: 10, FH: 25, LK: 50, SS: 30, LS: 40, UL: 30, loMax: 12, OL: 35, hiMin: 24,
   clean: 15, match: 25, esc: 30, escDB: 20, key: 40, keyMin: 20, dbKey: 20, tokens: 2, keyhole: 25, tokenPts: 10, tokenRolls: 2,
   ranks: [[490, 'Master Locksmith'], [380, 'Safecracker'], [300, 'Tumbler'], [0, 'Apprentice']] };
 const POS = ['A1', 'B1', 'C1', 'A2', 'B2', 'C2', 'A3', 'B3', 'C3'];
 const LINES = { R1: [0, 1, 2], R2: [3, 4, 5], R3: [6, 7, 8], CA: [0, 3, 6], CB: [1, 4, 7], CC: [2, 5, 8] };
-const AMBER = new Set(['SS', 'LS', 'LO', 'HI', 'LP']);
+const AMBER = new Set(['SS', 'LS', 'UL', 'OL', 'LP']);
+const KEYS = ['LK', '4K', 'LS'];
 const sum = a => a.reduce((x, y) => x + y, 0);
 
 // ---- Scores the dice qualify for: {cat, code, pts, t}
@@ -23,8 +24,8 @@ function options(dice, t = false) {
   if (most === 5) add('LK', R.LK);
   if (best >= 4) add('SS', R.SS);
   if (best >= 5) add('LS', R.LS);
-  if (total <= R.loMax) add('LO', R.LO);
-  if (total >= R.hiMin) add('HI', R.HI);
+  if (total <= R.loMax) add('UL', R.UL);
+  if (total >= R.hiMin) add('OL', R.OL);
   add('LP', total);
   return out;
 }
@@ -37,7 +38,7 @@ function bonus(cells) {
   if (new Set(s.map(c => AMBER.has(c.cat))).size === 1) won.push({ name: 'Vault Match', pts: R.match });
   const pairs = p.slice(1).map((x, i) => x - p[i]);
   if (pairs.every(x => x > 0) || pairs.every(x => x < 0)) won.push({ name: 'Escalation', pts: db ? R.escDB : R.esc });
-  if (s.some(c => ['LK', '4K', 'LS'].includes(c.cat)) && Math.min(...p, ...(db ? [R.dbKey] : [])) >= R.keyMin) won.push({ name: 'Golden Key', pts: R.key });
+  if (s.some(c => KEYS.includes(c.cat)) && Math.min(...p, ...(db ? [R.dbKey] : [])) >= R.keyMin) won.push({ name: 'Golden Key', pts: R.key });
   return won.sort((a, b) => b.pts - a.pts)[0] || null;
 }
 
@@ -144,25 +145,55 @@ const G = {
 
 // ---- What the lamp beside a line shows. `cells` may include a preview.
 let every;
-function lamp(cells, line) {
-  const three = LINES[line].map(i => cells[i]);
-  if (three.some(c => c?.cat === 'X')) return { state: 'jam' };
-  const gaps = three.filter(c => !c).length;
-  if (!gaps) { const b = bonus(three); return b ? { state: 'won', ...b } : { state: 'none' }; }
-  if (gaps > 1) return { state: 'off' };
+/** Every score any five dice can make, with and without a Tumble, and the Deadbolt. */
+function possible() {
   if (!every) {
     const m = new Map();
     for (let a = 1; a <= 6; a++) for (let b = a; b <= 6; b++) for (let c = b; c <= 6; c++) for (let d = c; d <= 6; d++) for (let e = d; e <= 6; e++)
       for (const t of [false, true]) options([a, b, c, d, e], t).forEach(o => m.set(o.cat + o.pts + o.t, o));
     every = [...m.values(), { cat: 'DB', pts: 0, t: false }];
   }
+  return every;
+}
+function lamp(cells, line) {
+  const three = LINES[line].map(i => cells[i]);
+  if (three.some(c => c?.cat === 'X')) return { state: 'jam' };
+  const gaps = three.filter(c => !c).length;
+  if (!gaps) { const b = bonus(three); return b ? { state: 'won', ...b } : { state: 'none' }; }
+  if (gaps > 1) return { state: 'off' };
   const u = used({ cells });
-  const best = Math.max(0, ...every.filter(o => !u.has(o.cat)).map(o => bonus(three.map(c => c || o))?.pts || 0));
+  const best = Math.max(0, ...possible().filter(o => !u.has(o.cat)).map(o => bonus(three.map(c => c || o))?.pts || 0));
   return best ? { state: 'one', pts: best } : { state: 'none' };
+}
+/** For a line with one empty cell: each bonus it can still win, best first, and what the last score must be.
+ *  {name, pts, cats, min, max, not}: `cats` is null for any score. Then what the Deadbolt would win there, if it's unused. */
+function needs(cells, line) {
+  const at = LINES[line].findIndex(i => !cells[i]), three = LINES[line].map(i => cells[i]), u = used({ cells });
+  const win = o => bonus(three.map(c => c || o)), left = possible().filter(o => o.cat !== 'DB' && !u.has(o.cat));
+  const list = [];
+  for (const o of left) { const b = win(o); if (b && !list.some(x => x.name === b.name)) list.push({ ...b, cats: null }); }
+  const p = three.map(c => c && c.cat !== 'DB' ? c.pts : null), done = p.filter(x => x !== null), group = c => AMBER.has(c);
+  for (const n of list) {
+    if (n.name === 'Golden Key') { n.min = R.keyMin; if (!three.some(c => c && KEYS.includes(c.cat))) n.cats = KEYS; }
+    if (n.name === 'Vault Match') n.group = group(three.find(c => c && c.cat !== 'DB').cat) ? 'amber' : 'blue';
+    if (n.name === 'Clean Line') n.clean = true;
+    if (n.name === 'Escalation') {
+      const [a, b] = done;
+      if (done.length === 1) n.not = a;
+      else if (at === 1) { n.min = Math.min(a, b) + 1; n.max = Math.max(a, b) - 1; }
+      else if ((at === 2) === (a < b)) n.min = (at === 2 ? b : a) + 1;
+      else n.max = (at === 2 ? b : a) - 1;
+    }
+    // Say so when only one unused score could do it.
+    const fit = new Set(left.filter(o => (!n.cats || n.cats.includes(o.cat)) && o.pts >= (n.min ?? 0) && o.pts <= (n.max ?? 99) && o.pts !== n.not
+      && (!n.group || group(o.cat) === (n.group === 'amber')) && !(n.clean && o.t)).map(o => o.cat));
+    if (n.cats) n.cats = n.cats.filter(c => fit.has(c)); else if (fit.size === 1) n.cats = [...fit];
+  }
+  return { list: list.sort((a, b) => b.pts - a.pts), db: u.has('DB') ? 0 : win({ cat: 'DB', pts: 0, t: false })?.pts || 0 };
 }
 // ---- Tips: when would a Tumble or a token be worth it?
 // Roughly what each category tends to earn, so a tip doesn't waste a valuable one on a poor score.
-const WORTH = { face: 25, '3K': 22, '4K': 20, FH: 19, LK: 12, SS: 25, LS: 21, LO: 17, HI: 25, LP: 22 };
+const WORTH = { face: 25, '3K': 22, '4K': 20, FH: 19, LK: 12, SS: 25, LS: 21, UL: 17, OL: 25, LP: 22 };
 const cost = cat => cat === 'DB' ? 6 : 0.6 * (WORTH[cat] || 0);
 const through = at => Object.keys(LINES).filter(l => LINES[l].includes(at));
 // A finished line counts in full. One with a single gap counts for half of what it could still earn.
@@ -243,5 +274,5 @@ function tokenTip(g) {
   });
   return best && best.gain >= R.tokenPts + (full ? 1 : 8) ? best : null;
 }
-root.LK = { tumbleTip, tokenTip, bestPlacement, R, POS, LINES, AMBER, options, bonus, seeded, dailySeed, newGame, G, lamp };
+root.LK = { tumbleTip, tokenTip, bestPlacement, R, POS, LINES, AMBER, options, bonus, seeded, dailySeed, newGame, G, lamp, needs };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

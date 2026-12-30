@@ -65,7 +65,7 @@ body:has(#nl-badge-frame) .acts{padding-bottom:68px}
 .daily{flex:1;align-self:stretch;width:100%;min-height:70px;padding:8px 12px;margin-bottom:4px;border-radius:9px;border:2px solid var(--brass);background:#2a0f10;color:var(--cream);font-size:14px;line-height:1.3}.daily b,.res .daily b{display:block;font-size:19px;line-height:1.3;color:var(--brass)}.res .daily{margin-top:12px}
 .card button::after{content:'';position:absolute;inset:-9px -2px}
 /* What a score or a lamp means, when it's tapped. It moves with the page, and the next tap closes it. */
-#info{position:absolute;z-index:5;width:max-content;max-width:min(250px,calc(100vw - 16px));padding:9px 13px;border:2px solid var(--brass);border-radius:11px;background:#2a0f10;color:var(--cream);font-size:15px;line-height:1.3;text-align:center;box-shadow:0 6px 18px #000b;animation:pop .14s ease-out}#info:empty{display:none}#info b{display:block;font-size:17px;color:#ffd98d}
+#info{position:absolute;z-index:5;width:max-content;max-width:min(250px,calc(100vw - 16px));padding:9px 13px;border:2px solid var(--brass);border-radius:11px;background:#2a0f10;color:var(--cream);font-size:15px;line-height:1.3;text-align:center;box-shadow:0 6px 18px #000b;animation:pop .14s ease-out}#info:empty{display:none}#info b{display:block;font-size:17px;color:#ffd98d}#info.list{text-align:left}#info span{display:block;margin-top:5px}#info strong{color:#ffd98d}
 #info::after{content:'';position:absolute;left:calc(var(--x) - 7px);bottom:-9px;width:12px;height:12px;background:inherit;border:solid var(--brass);border-width:0 2px 2px 0;transform:rotate(45deg)}#info.left::after{left:auto;right:-8px;bottom:calc(50% - 6px);transform:rotate(-45deg)}#info.under::after{bottom:auto;top:-9px;transform:rotate(225deg)}@keyframes pop{0%{opacity:0;transform:scale(.9)}}
 dialog pre{font:16px/1.35 system-ui,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere;margin:0;padding:12px;border-radius:9px;background:#0004;user-select:text;-webkit-user-select:text}
 @media(min-width:860px){.res~.acts{background:linear-gradient(transparent,#1d0c0e 22%)}}
@@ -77,7 +77,7 @@ dialog pre{font:16px/1.35 system-ui,sans-serif;white-space:pre-wrap;overflow-wra
 <script src="engine.js"></script>
 <script>{
 const {R,POS,LINES,AMBER,G,newGame,lamp,tumbleTip,tokenTip}=LK,$=i=>document.getElementById(i),app=$('app'),dlg=$('dlg');
-const NAMES={face:'1s–6s, once','3K':'Three kind','4K':'Four kind',FH:'Full house',LK:'Lockout',SS:'Short straight',LS:'Long straight',LO:'Underlock',HI:'Overlock',LP:'Lockpick',DB:'Deadbolt',X:'Jam'};
+const NAMES={face:'1s–6s, once','3K':'Three kind','4K':'Four kind',FH:'Full house',LK:'Lockout',SS:'Short straight',LS:'Long straight',UL:'Underlock',OL:'Overlock',LP:'Lockpick',DB:'Deadbolt',X:'Jam'};
 const SPOT={1:[4],2:[2,6],3:[2,4,6],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
 const KEY='locksmith-web-1',TRIAL='locksmith-keyhole-1',MOVED='locksmith-keyhole-moved';
 let g=fresh(),scores=[],stamp=0,touched=false,store=null,ui={},shown=null,rolling=[];
@@ -101,7 +101,7 @@ const LESSON=[
   ['Dice that total 24 or more make an Overlock, worth 35. Hold the 6s and the 5.','die',[0, 2, 3]],
   ['Now roll the two low ones.','roll'],
   ["That's 21, so not quite. Your held dice stay held. Use your last roll.",'roll'],
-  ["25! That's an Overlock. Tap HI.",'pick','HI'],
+  ["25! That's an Overlock. Tap OL.",'pick','OL'],
   ['25, 30, then 35. Finish the row.','cell',2],
   ['The lamp has turned gold. Lock it in to win your first bolt.','lock'],
   ['You won your first bolt, and 30 extra points! There are six to win, one for each row and column.','more'],
@@ -113,7 +113,7 @@ const LESSON=[
   ['No bonus. Row 3 has mixed colours in no order, and the T marks a tumbled score. A Tumble turns one die up or down by one, but halves the score.','more','R3'],
   ['Now you know every bonus! Fill all nine cells without a Jam and the Keyhole gives you one extra turn. Rules covers the rest.','end']];
 // The example board: which score, from which dice, and whether it was tumbled.
-const LESSON_BOARD=[['FH',[5,2,5,2,2],false],['SS',[2,3,5,4,2],false],['HI',[6,5,5,6,3],false],['3s',[3,3,1,6,4],false],['LK',[5,5,5,5,5],false],['3K',[4,4,4,1,3],false],['4K',[4,4,4,4,2],true],['LO',[1,2,2,3,1],false],['LP',[6,5,2,4,1],false]].map(([code,dice,t])=>LK.options(dice,t).find(o=>o.code===code));
+const LESSON_BOARD=[['FH',[5,2,5,2,2],false],['SS',[2,3,5,4,2],false],['OL',[6,5,5,6,3],false],['3s',[3,3,1,6,4],false],['LK',[5,5,5,5,5],false],['3K',[4,4,4,1,3],false],['4K',[4,4,4,4,2],true],['UL',[1,2,2,3,1],false],['LP',[6,5,2,4,1],false]].map(([code,dice,t])=>LK.options(dice,t).find(o=>o.code===code));
 const LESSON_DICE=[[[5,2,5,2,6],[5,2,5,2,2]],[[2,3,6,4,6],[2,3,5,4,2]],[[6,2,5,6,1],[6,1,5,6,3],[6,5,5,6,3]],];
 let step=-1,aside=null;
 // ---- Daily Vault: one try a day, with the same dice for everyone. `day` is the daily game. The ordinary game waits in `park` while it's played.
@@ -138,14 +138,14 @@ const TREASURES=[
   ['Gold padlock','Win all six bolts in one game',b=>b.won.length===6],
   ['Medal','Score 380 or more',b=>b.total>=380],
   ['Golden key','Win two Golden Keys in one game',b=>count(b,'Golden Key')>=2],
-  ['Amber','Use all five amber scores in one game',b=>hasAll(b,'SS','LS','LO','HI','LP')],
+  ['Amber','Use all five amber scores in one game',b=>hasAll(b,'SS','LS','UL','OL','LP')],
   ['Ruby','Have a Lockout on your finished board',b=>hasAll(b,'LK')],
   ['Hourglass','Finish seven Daily Vaults, on any days',null],
   ['Emerald','Win three Escalations in one game',b=>count(b,'Escalation')>=3],
   ['Diamond','Fill all nine cells without a Deadbolt or a Jam',b=>b.cells.length===9&&!b.cells.some(x=>x.cat==='DB'||x.cat==='X')],
   ['Pearls','Win three Vault Matches in one game',b=>count(b,'Vault Match')>=3],
   ['Crown','Score 500 or more',b=>b.total>=500]];
-const cellsOf=s=>(s.board||'').split(' ').filter(Boolean).map(x=>{const [c,p]=x.split(':'),code=c==='CH'?'LP':c;return {cat:/^\ds$/.test(code)?'face':code,code,pts:parseInt(p),t:p.endsWith('T')}});
+const cellsOf=s=>(s.board||'').split(' ').filter(Boolean).map(x=>{const [c,p]=x.split(':'),code=OLD[c]||c;return {cat:/^\ds$/.test(code)?'face':code,code,pts:parseInt(p),t:p.endsWith('T')}});
 function boardOf(s){const cells=cellsOf(s);return {cells,total:s.total,won:cells.length===9?Object.values(LINES).map(l=>LK.bonus(l.map(i=>cells[i]))).filter(Boolean):[]}}
 const days=list=>new Set(list.map(s=>s.daily).filter(Boolean)).size;
 function treasuresFrom(list){const got=new Set();
@@ -167,9 +167,11 @@ function leaveLesson(){g=aside;aside=null;step=-1;ui={};shown=null}
 // ---- Saving: on this device at once, and with the page so other devices see it.
 function keep(){stamp=Date.now();local();store?.game()}
 function local(){try{localStorage.setItem(KEY,JSON.stringify({g:real(),scores,stamp,day,onDay:!!(aside||g).daily}))}catch{}}
+// Codes from earlier versions, in games and scores saved by them.
+const OLD={CH:'LP',LO:'UL',HI:'OL'};
 const okGame=x=>{
   if(!(x&&x.v===1&&Array.isArray(x.cells)&&x.cells.length===9))return false;
-  for(const c of x.cells)if(c?.cat==='CH')c.cat=c.code='LP'; // Lockpick was CH in earlier versions
+  for(const c of [...x.cells,x.hole])if(OLD[c?.cat])c.cat=c.code=OLD[c.cat];
   return true};
 function merge(list){const m=new Map(scores.map(s=>[s.id,s]));for(const s of list)if(s&&typeof s.id==='string'&&Number.isFinite(s.total))m.set(s.id,s);scores=[...m.values()].sort((a,b)=>b.when-a.when)}
 async function connect(){
@@ -193,7 +195,7 @@ async function connect(){
 
 // ---- Drawing
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
-const CATS=[['face','1–6'],...['3K','4K','FH','LK','SS','LS','LO','HI','LP','DB'].map(c=>[c,c])];
+const CATS=[['face','1–6'],...['3K','4K','FH','LK','SS','LS','UL','OL','LP','DB'].map(c=>[c,c])];
 function card(cells){const u=new Set(cells.filter(Boolean).map(c=>c.cat));
   return `<div class="card" role="group" aria-label="Scores, one use each">${CATS.map(([c,t])=>`<button data-a="info" data-n="${c}" class="${AMBER.has(c)?'am':c==='DB'?'sp':''}${u.has(c)?' used':''}" aria-label="${t}, ${u.has(c)?'used':'available'}. What is it?">${t}</button>`).join('')}</div>`}
 const btn=(a,t,o={})=>`<button class="act${o.m?' m':''}${!o.off&&a!=='more'&&want()?.[1]===a?' tipat':''}" data-a="${a}"${o.off?' disabled':''}${tipped?.act===a?' data-tip':''}>${t}</button>`;
@@ -222,28 +224,35 @@ const either=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' or '+a.at(-1);
 // The little notes for the strip and the lamps: a name, then a few words.
 const ABOUT={face:['1s to 6s','Pick one number. Matching dice, added up and doubled.'],'3K':['Three of a kind','All five dice added up.'],'4K':['Four of a kind',`All five dice added up, plus ${R.fourExtra}.`],
   FH:['Full House',`Three of one number and two of another. Scores ${R.FH}.`],LK:['Lockout',`Five of a kind. Scores ${R.LK}.`],SS:['Short Straight',`Four in a row. Scores ${R.SS}.`],LS:['Long Straight',`Five in a row. Scores ${R.LS}.`],
-  LO:['Underlock',`Dice total ${R.loMax} or less. Scores ${R.LO}.`],HI:['Overlock',`Dice total ${R.hiMin} or more. Scores ${R.HI}.`],LP:['Lockpick','Any dice, added up.'],DB:['Deadbolt','Scores 0, but its lines can still earn bonuses.']};
+  UL:['Underlock',`Dice total ${R.loMax} or less. Scores ${R.UL}.`],OL:['Overlock',`Dice total ${R.hiMin} or more. Scores ${R.OL}.`],LP:['Lockpick','Any dice, added up.'],DB:['Deadbolt','Scores 0, but its lines can still earn bonuses.']};
 // The scores that can earn a Golden Key. A line that only lacks one of them says so, because it looks like it should have won.
 const KEYS='Lockout, Four of a kind or Long Straight';
 const nearKey=c=>c.every(x=>x&&x.cat!=='X'&&(x.cat==='DB'?R.dbKey:x.pts)>=R.keyMin)&&!c.some(x=>['LK','4K','LS'].includes(x.cat));
 const WHY={'Clean Line':'No tumbled scores.','Vault Match':'All one colour.','Escalation':'Scores rise or fall all the way.','Golden Key':`It has a ${KEYS}, and every cell is ${R.keyMin} or more.`};
+// What the last cell of a line needs, one bonus to a line of text.
+function toWin(cells,n){
+  const {list,db}=LK.needs(cells,n);
+  const how=x=>{const range=x.not!==undefined?`except ${x.not}`:x.min!==undefined&&x.max!==undefined?(x.min===x.max?`${x.min}`:`${x.min} to ${x.max}`):x.min!==undefined?`${x.min} or more`:x.max!==undefined?`${x.max} or less`:'';
+    if(x.cats)return either(x.cats.map(c=>ABOUT[c][0]))+(range?`, ${range}`:'')+(x.clean?' without a Tumble':'');
+    return x.clean?'any score without a Tumble':x.group?`any ${x.group} score`:x.not!==undefined?`any score ${range}`:`a score of ${range}`};
+  return ['One cell left. To win:',...list.map(x=>`${x.name}, +${x.pts}: ${how(x)}`),...(db?[`Your Deadbolt here: +${db}`]:[])].join('\n')}
 function about(n){
   if(n==='hole')return ['Keyhole',g.hole==='on'?`Your extra turn. Any score you haven't used, plus ${R.keyhole}.`:g.hole==='miss'?'Nothing fitted this time.':g.hole?`${full(g.hole)} ${g.hole.pts}, plus ${R.keyhole}.`:g.cells.some(c=>c?.cat==='X')?'A Jam has shut it.'+(g.tokens?' A token could clear the Jam.':''):G.canKey(g)?`Open! One extra turn for a score you haven't used, plus ${R.keyhole}.`:'Fill all nine cells without a Jam to open it.'];
   if(ABOUT[n]){const [name,text]=ABOUT[n];return [name,text+(g.cells.some(c=>c?.cat===n)?' Already used.':'')]}
   const cells=preview(),s=lamp(cells,n),line=LINES[n].map(i=>cells[i]),gaps=line.filter(c=>!c).length,near=nearKey(line)?` Every cell is ${R.keyMin} or more, but a Golden Key also needs a ${KEYS}.`:'';
-  return [(n[0]==='R'?'Row ':'Column ')+n[1],{off:'Fill all three cells for a chance of a bonus.',one:`One cell left. It can still earn up to ${s.pts}.`,won:`${s.name}, +${s.pts}. ${WHY[s.name]}`,none:gaps?'No bonus left to win here.':'Full, but no bonus.',jam:'A Jam stops any bonus here.'}[s.state]+near]}
+  return [(n[0]==='R'?'Row ':'Column ')+n[1],{off:'Fill all three cells for a chance of a bonus.',one:s.state==='one'?toWin(cells,n):'',won:`${s.name}, +${s.pts}. ${WHY[s.name]}`,none:gaps?'No bonus left to win here.':'Full, but no bonus.',jam:'A Jam stops any bonus here.'}[s.state]+near]}
 const info=$('info');let asked=null;
 function hideInfo(){info.textContent='';asked=null}
 function showInfo(n,el){
-  const [name,text]=about(n);info.innerHTML=`<b>${name}</b>${text}`;asked=n;
+  const [name,text]=about(n);const [top,...rest]=text.split('\n');info.innerHTML=`<b>${name}</b>${top}`+rest.map(l=>`<span>${l.replace(/^[^:]+:/,'<strong>$&</strong>')}</span>`).join('');asked=n;
   const a=el.getBoundingClientRect();info.style.maxWidth=/^R\d/.test(n)?Math.min(250,a.left-18)+'px':'';
   const w=info.offsetWidth,h=info.offsetHeight,vw=document.documentElement.clientWidth,mid=a.left+a.width/2,row=/^R\d/.test(n),x=row?Math.max(8,a.left-w-10):Math.max(8,Math.min(vw-w-8,mid-w/2)),under=!row&&a.top<h+14;
-  info.className=row?'left':under?'under':'';info.style.left=x+scrollX+'px';info.style.top=(row?Math.max(4,a.top+a.height/2-h/2):under?a.bottom+11:a.top-h-11)+scrollY+'px';info.style.setProperty('--x',Math.max(16,Math.min(w-20,mid-x))+'px')}
+  info.className=(row?'left':under?'under':'')+(rest.length?' list':'');info.style.left=x+scrollX+'px';info.style.top=(row?Math.max(4,a.top+a.height/2-h/2):under?a.bottom+11:a.top-h-11)+scrollY+'px';info.style.setProperty('--x',Math.max(16,Math.min(w-20,mid-x))+'px')}
 addEventListener('resize',hideInfo);addEventListener('keydown',e=>{if(e.key==='Escape')hideInfo()});
 let now={},tipped=null,marked=[];
 const dieSVG=(v,c='')=>`<svg viewBox="0 0 60 60" aria-hidden="true"${c}><rect width="60" height="60" rx="13" fill="#d9c9a6"/><rect x="2" y="1" width="56" height="55" rx="12" fill="#f8efd9"/>${SPOT[v].map(s=>`<circle cx="${15+s%3*15}" cy="${14+Math.floor(s/3)*15}" r="${v===1?7.5:5.6}" fill="#2a0c08"/>`).join('')}</svg>`;
 // Pictures for the rules, the same as the iPhone version. The points come from the real scoring. `n` is how many dice count.
-const EXAMPLES={'5s':[[5,5,5,2,1],3],'3K':[[6,6,6,4,2]],'4K':[[4,4,4,4,3]],FH:[[3,3,3,5,5]],LK:[[2,2,2,2,2]],SS:[[2,3,4,5,5],4],LS:[[2,3,4,5,6]],LO:[[1,1,2,2,3]],HI:[[4,5,5,6,6]],LP:[[1,3,4,6,6]]};
+const EXAMPLES={'5s':[[5,5,5,2,1],3],'3K':[[6,6,6,4,2]],'4K':[[4,4,4,4,3]],FH:[[3,3,3,5,5]],LK:[[2,2,2,2,2]],SS:[[2,3,4,5,5],4],LS:[[2,3,4,5,6]],UL:[[1,1,2,2,3]],OL:[[4,5,5,6,6]],LP:[[1,3,4,6,6]]};
 const example=code=>LK.options(EXAMPLES[code][0]).find(c=>c.code===code);
 function dicePic(code){const [dice,n=5]=EXAMPLES[code],{pts}=example(code);
   return `<div class="pic" role="img" aria-label="For example, ${dice.join(', ')} scores ${pts}">${dice.map((v,i)=>dieSVG(v,i<n?'':' class="dim"')).join('')}<b>= ${pts}</b></div>`}
@@ -378,8 +387,8 @@ const DO={
   rules(){const d=a=>'<dl>'+a.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('')+'</dl>';
     say(`<h2>How to play</h2>${step<0?`<div class="acts">${btn('fromrules','Play the first lesson')}</div>`:''}<p>Each turn, roll up to three times, holding any dice you like. Then put one score in one empty cell. After nine turns the vault opens.</p><p><strong>The Keyhole:</strong> there are ten scores but only nine cells. If you fill all nine without a Jam, you get one extra turn to roll a score you haven't used. Its points count, plus 25. There are no line bonuses. You can Tumble, which halves the score but not the 25. Using the Deadbolt is fine. Tokens have to be used before you try the Keyhole, and replacing a Jam with a token opens it again. If nothing fits, you lose nothing.</p><p><strong>Tumble:</strong> once a turn, from Roll 2, turn one die up or down by one. A 1 can turn down to a 6, and a 6 up to a 1. That turn's score is halved, rounded down.</p><div class="pic" role="img" aria-label="For example, a 4 turned up to a 5">${dieSVG(4)}<b style="margin-right:4px">→</b>${dieSVG(5)}</div><p><strong>Tips:</strong> the Tumble button glows after your last roll if a Tumble is likely to gain points. The token button glows when, on average, a token would gain more than its 10 points. When nothing fits, the Deadbolt glows if you still have it.</p>
     <p>The strip under the dice lists every score. Each can be used once, and is crossed off when it has been. Tap any score or lamp to see what it means.</p><h3>Blue scores, once each</h3>${d([['1s–6s','Pick one face, once per game: matching dice × 2, up to 40. After that, all of 1s to 6s are used up.'+dicePic('5s')],['3K','Three of a kind: total of all dice'+dicePic('3K')],['4K','Four of a kind: total of all dice&nbsp;+&nbsp;10'+dicePic('4K')],['FH','Full house: 25'+dicePic('FH')],['LK','Lockout, five of a kind: 50'+dicePic('LK')]])}
-    <h3>Amber scores, once each</h3>${d([['SS','Short straight, four in a row: 30'+dicePic('SS')],['LS','Long straight, five in a row: 40'+dicePic('LS')],['LO','Underlock, total 12 or less: 30'+dicePic('LO')],['HI','Overlock, total 24 or more: 35'+dicePic('HI')],['LP','Lockpick, any dice: total of all dice'+dicePic('LP')]])}
-    <h3>Row and column bonuses, highest one only</h3>${d([['+40','Golden Key: includes a Lockout, Four of a Kind or Long Straight, and every cell is 20 or more'+linePic('HI','4K','LS')],['+30','Escalation: scores rise or fall all the way along'+linePic('LP','3K','LO')],['+25','Vault Match: all blue or all amber'+linePic('FH','5s','3K')],['+15','Clean Line: no tumbled cells'+linePic('SS','3K','HI')]])}
+    <h3>Amber scores, once each</h3>${d([['SS','Short straight, four in a row: 30'+dicePic('SS')],['LS','Long straight, five in a row: 40'+dicePic('LS')],['UL','Underlock, total 12 or less: 30'+dicePic('UL')],['OL','Overlock, total 24 or more: 35'+dicePic('OL')],['LP','Lockpick, any dice: total of all dice'+dicePic('LP')]])}
+    <h3>Row and column bonuses, highest one only</h3>${d([['+40','Golden Key: includes a Lockout, Four of a Kind or Long Straight, and every cell is 20 or more'+linePic('OL','4K','LS')],['+30','Escalation: scores rise or fall all the way along'+linePic('LP','3K','UL')],['+25','Vault Match: all blue or all amber'+linePic('FH','5s','3K')],['+15','Clean Line: no tumbled cells'+linePic('SS','3K','OL')]])}
     <h3>Lamps</h3><p>White: one cell left, and the most that line can still earn. Gold: bonus earned. Red: jammed.</p>
     <h3>Deadbolt and Jam</h3><p>The Deadbolt scores 0 and can be placed once. It matches either colour and counts as 20 for the Golden Key. Escalation then uses the other two cells and earns 20.</p><p>If nothing fits, you can place a Jam. It scores 0 and stops every bonus on its row and column.</p>
     <h3>Security Tokens</h3><p>Between turns, or when the board is full, spend a token to try to improve a filled cell. Roll all five dice, hold any you like, then roll once more if you want to. No Tumble. You can only replace the cell with a higher score, and you may keep the old one. Each unused token is worth 10.</p>
