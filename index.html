@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Locksmith web test</title>
-<meta name="claude:search" content="Playable web version of Locksmith, a solo dice game on a 3 by 3 vault door. Roll and hold five dice, place scores in cells, try for a tenth score in the Keyhole, earn row and column bonuses, and open the vault for a rank. Dark red enamel, steel and brass look. Also: solo dice puzzle, score grid game.">
+<meta name="claude:search" content="Playable web version of Locksmith, a solo dice game on a 3 by 3 vault door. Roll and hold five dice, place scores in cells, try for a tenth score in the Keyhole, earn row and column bonuses, open the vault for a rank, and challenge a friend to beat it with the same dice. Dark red enamel, steel and brass look. Also: solo dice puzzle, score grid game.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link href="https://fonts.googleapis.com/css2?family=Bevan&family=Libre+Franklin:wght@500;700&display=swap" rel="stylesheet">
 <style>
@@ -47,6 +47,15 @@ dialog .acts{position:static;background:none;padding:14px 0 4px}
 .side{display:flex;flex-direction:column;gap:8px}
 /* Netlify's free plan puts a badge in the bottom right corner. Keeps the buttons clear of it. */
 body:has(#nl-badge-frame) .acts{padding-bottom:68px}
+/* Challenges */
+.bar{border:2px solid var(--brass);border-radius:11px;background:#2a0f10;padding:5px 12px 8px;font-size:14px;font-weight:700}.bar div{display:flex;justify-content:space-between;gap:12px}.bar div span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bar div span+span{flex:none;color:#ffd98d}.bar i{display:block;height:7px;margin-top:4px;border-radius:4px;background:#5f2c2a;overflow:hidden}.bar i::after{content:'';display:block;height:100%;width:var(--w);border-radius:4px;background:var(--brass)}
+@media(max-width:859px){.duel .door{width:min(100%,max(250px,calc(100dvh - 490px)))}}
+.duo{display:flex;gap:12px;margin:0 0 12px;text-align:center}.duo>div{flex:1}.duo strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.duo>div>b{display:block;font-size:42px;line-height:1.15;margin-bottom:6px}.duo>.top>b{color:var(--brass)}
+dialog .door{width:100%;--bolt:27px;padding:6px;gap:3px;border-radius:12px;box-shadow:0 0 0 3px #1d1718,inset 0 0 0 2px #b8842f}dialog .cell{border-radius:4px}dialog .lamp{min-height:30px;font-size:12px}dialog .lamp i{width:12px;height:12px;margin-bottom:1px}dialog .hole{width:27px;height:27px;font-size:0}dialog .hole b{font-size:12px}dialog .hole svg{width:10px;height:15px}
+dialog .stick{position:sticky;bottom:-18px;margin:0 -18px -18px;padding:14px 18px 18px;background:linear-gradient(transparent,#3a1a1c 18%)}dialog .one{width:min(100%,190px);margin:0 auto 14px}.beat{text-align:center;margin:0 0 12px;font-weight:700;color:#ffd98d}.beat b{display:block;font-size:56px;line-height:1.05;color:var(--cream)}
+.sums{width:100%;border-collapse:collapse;background:#4a1417;border-radius:12px;margin-bottom:12px;text-align:center}.sums td{width:34%;padding:5px 0;font:400 18px/1.3 Bevan,Rockwell,serif}.sums th{font-weight:500;font-size:15px}.sums .top{color:var(--brass)}
+dialog h2:focus{outline:none}dialog label{display:block;font-weight:700;margin-bottom:12px}dialog input,dialog textarea{display:block;width:100%;margin-top:5px;padding:11px 12px;border:2px solid #b8842f;border-radius:9px;background:var(--cream);color:var(--ink);font:500 17px/1.3 'Libre Franklin',Arial,sans-serif}dialog textarea{height:110px}dialog label small{display:block;font-weight:500;font-size:14px;margin-top:4px;color:#dcc9b4}dialog ul{margin:0;padding-left:20px}
+@media(min-width:860px){#app.duel{grid-template-rows:auto auto auto 1fr}.bar{grid-column:2;grid-row:2}}
 @media(max-width:859px){body:has(#nl-badge-frame) .door{width:min(100%,max(250px,calc(100dvh - 488px)))}}
 .safe{position:relative;width:min(100%,340px);margin:0 auto 8px;border-radius:12px;overflow:hidden;line-height:0}.safe img,.res .safe img{width:100%;margin:0;border-radius:0;display:block}.safe i{position:absolute;background-image:url(safefull.jpg)}.safe i.new{animation:gleam 1.1s ease-out 2}@keyframes gleam{0%{opacity:0;filter:brightness(3)}60%{opacity:1;filter:brightness(1.8)}100%{filter:none}}
 .tr{flex:none;width:56px;height:56px;background:url(treasures.png) 0 0/400% 300%}.tr.off{filter:brightness(0);opacity:.45}
@@ -160,13 +169,51 @@ function dailyCard(){
   const s=played(today()),on=day?.daily===today()&&!untouched(day);
   return s?`<button class="daily" data-a="daily"><b>Daily Vault: ${s.total}</b>Tap to share. A new vault opens tomorrow.</button>`
     :`<button class="daily" data-a="daily"><b>${on?'Continue the':'Play the'} Daily Vault</b>${dayName(today())}. Same dice for everyone, one try.</button>`}
-const real=()=>{const x=aside||g;return x.daily?park:x},want=()=>step<0?null:LESSON[step],wantDie=i=>want()?.[1]==='die'&&want()[2].includes(i)&&!g.held.includes(i);
+// ---- Challenges: the same dice as a friend, with their score to beat. Everything travels in the link (see LK.pack).
+// `duels` holds one entry for each vault taken on: the friend's code, then the game while it's played, then your own board as a code.
+// The ordinary game waits in `park`, as it does for the Daily Vault.
+let duels=[],me='';
+const special=x=>!!(x.daily||x.duel),poss=n=>/s$/i.test(n)?n+'’':n+'’s',friend=c=>c.name||'Your friend',foe=()=>LK.unpack(g.duel);
+// The copy inside Claude can't read its own address, so it's told it.
+const HOME=document.querySelector('meta[name=home]')?.content||location.origin+location.pathname;
+const framed=(()=>{try{return self!==top}catch{return true}})();
+const challengeText=()=>`I’ve cracked a vault in Locksmith. I scored ${G.score(g).total}. Can you beat it? Same dice, one try.\n\n${HOME}#${LK.pack(g,me)}`;
+const okDuel=d=>!!(d&&LK.unpack(d.code)&&(d.mine?LK.unpack(d.mine):okGame(d.g)&&d.g.duel));
+function boardHTML(x,cls=''){
+  return `<div class="door ${cls}" role="img" aria-label="${x.cells.map((c,i)=>POS[i]+' '+(c.cat==='DB'||c.cat==='X'?NAMES[c.cat]:c.code+' '+c.pts)).join(', ')}">${[0,1,2].map(r=>[0,1,2].map(c=>{const o=x.cells[r*3+c],k=o.cat==='DB'?3:o.cat==='X'?4:AMBER.has(o.cat)?2:1;return `<span class="cell" style="background-position:${k*25}% 0">${k<3?`<b>${o.code}</b><b>${o.pts}</b>${o.t?'<span class="t">T</span>':''}`:''}</span>`}).join('')+dot('R'+(r+1),x)).join('')}${['CA','CB','CC'].map(l=>dot(l,x)).join('')}<span class="hole${x.hole?' full':''}">${x.hole?`<b>${x.hole.pts}</b>`:KEYSVG}</span></div>`}
+const dot=(l,x)=>{const s=lamp(x.cells,l);return `<span class="lamp ${s.state}"><i></i>${s.state==='won'?'+'+s.pts:''}</span>`};
+const verdict=(you,them)=>{const d=you.score.total-them.score.total;return d>0?`You won by ${d}!`:d<0?`${friend(them)} won by ${-d}`:'It’s a draw!'};
+function showCompare(d){
+  const you=LK.unpack(d.mine),them=LK.unpack(d.code),a=you.score,b=them.score,up=a.total>=b.total,[w,l]=up?[a,b]:[b,a];
+  const side=(n,x,top)=>`<div${top?' class="top"':''}><strong>${esc(n)}</strong><b>${x.score.total}</b>${boardHTML(x)}</div>`;
+  say(`<h2 tabindex="-1" autofocus>${esc(verdict(you,them))}</h2><div class="duo">${side('You',you,a.total>=b.total)}${side(friend(them),them,b.total>=a.total)}</div>
+    <table class="sums">${[['Cells','cells'],['Lines','lines'],['Tokens','tokens'],['Keyhole','hole']].map(([t,k])=>`<tr><td${a[k]>b[k]?' class="top"':''}>${a[k]}</td><th scope="row">${t}</th><td${b[k]>a[k]?' class="top"':''}>${b[k]}</td></tr>`).join('')}</table>
+    ${w.total>l.total&&w.total-w.hole<=l.total-l.hole?`<p>${up?'Your':esc(poss(friend(them)))} Keyhole made the difference.</p>`:''}<div class="acts">${btn('close','Done',{m:1})}</div>`)}
+let invited=null;
+/** Opens the challenge in a link or a pasted message. */
+function openChallenge(text){
+  const c=LK.unpack(text);
+  if(!c)return say(`<h2>That link isn’t whole</h2><p>Part of the challenge is missing. Ask for it to be sent again, or copy the whole message and paste it in.</p><div class="acts">${btn('close','Close')}${btn('paste','Paste a link',{m:1})}</div>`);
+  if(step>=0)leaveLesson();
+  const d=duels.find(x=>x.seed===c.seed);
+  if(d?.mine){d.code=c.code;local();draw();return showCompare(d)}
+  if(d){d.code=d.g.duel=c.code;enterDuel(d);keep();return draw()}
+  invited=c;const own=ownVault(c.seed);
+  draw();say(`<h2 tabindex="-1" autofocus>${c.name?esc(c.name)+' has challenged you!':'You’ve been challenged!'}</h2><div class="beat">Score to beat<b>${c.score.total}</b>${rankOf(c.score)}</div>
+    <ul><li>You get the same dice ${c.name?esc(c.name):'your friend'} had.</li><li>You get one try. You can stop and come back.</li><li>Your own game is kept safe.</li>${own?'<li>This is your own vault, so this game won’t be added to your past scores.</li>':''}</ul><div class="acts">${btn('close','Not now')}${btn('accept','Play the vault',{m:1})}</div>`)}
+const ownVault=seed=>[g,park].some(x=>x&&!x.duel&&x.seed===seed)||scores.some(s=>s.seed===seed);
+function enterDuel(d){if(dlg.open)dlg.close();if(!special(g))park=g;g=d.g;ui={};shown=null;scrollTo(0,0)}
+function readLink(){const h=location.hash;if(!/^#c\d-/i.test(h))return;try{history.replaceState(null,'',location.pathname+location.search)}catch{}openChallenge(h)}
+function duelCard(){const d=duels.find(x=>!x.mine);if(!d)return '';const c=LK.unpack(d.code);
+  return `<button class="chest" data-a="resume">${untouched(d.g)?'Play':'Continue'} ${c.name?esc(poss(c.name))+' challenge':'your challenge'}: ${c.score.total} to beat</button>`}
+const real=()=>{const x=aside||g;return special(x)?park:x},want=()=>step<0?null:LESSON[step],wantDie=i=>want()?.[1]==='die'&&want()[2].includes(i)&&!g.held.includes(i);
 function lessonAllows(a,n){const w=want();return !w||['skip','next','menu','rules','close','scores','treasures'].includes(a)||(a==='die'?wantDie(+n):w[1]===a&&(a==='more'||w[2]===undefined||String(w[2])===n))}
 function leaveLesson(){g=aside;aside=null;step=-1;ui={};shown=null}
 
 // ---- Saving: on this device at once, and with the page so other devices see it.
 function keep(){stamp=Date.now();local();store?.game()}
-function local(){try{localStorage.setItem(KEY,JSON.stringify({g:real(),scores,stamp,day,onDay:!!(aside||g).daily}))}catch{}}
+const saved=()=>({g:real(),scores,stamp,day,onDay:!!(aside||g).daily,duels,onDuel:(aside||g).duel?(aside||g).seed:null,me});
+function local(){try{localStorage.setItem(KEY,JSON.stringify(saved()))}catch{}}
 // Codes from earlier versions, in games and scores saved by them.
 const OLD={CH:'LP',LO:'UL',HI:'OL'};
 const okGame=x=>{
@@ -187,7 +234,7 @@ async function connect(){
     for(const s of scores)if(!have.has(s.id))store.score(s);
     merge(l.docs.map(d=>d.data()));
     const d=c.exists&&c.data();
-    if(d&&d.stamp>stamp&&!touched){const x=JSON.parse(d.json);if(okGame(x)){if(g.daily)park=x;else g=x;stamp=d.stamp;ui={}}}
+    if(d&&d.stamp>stamp&&!touched){const x=JSON.parse(d.json);if(okGame(x)){if(special(g))park=x;else g=x;stamp=d.stamp;ui={}}}
     else if(stamp)store.game();
     local();draw();
   }catch{}
@@ -212,12 +259,13 @@ function lampHTML(l,cells){
   const n=(l[0]==='R'?'Row ':'Column ')+l[1],t={off:'',one:'max '+s.pts,won:'+'+s.pts,none:'0',jam:'jam'}[s.state];
   const say={off:'no bonus yet',one:'one cell left, up to '+s.pts,won:s.name+', '+s.pts,none:'no bonus',jam:'jammed'}[s.state];
   return `<button class="lamp ${s.state}${isNew?' new':''}" data-a="info" data-n="${l}" aria-label="${n}: ${say}"><i></i>${t}</button>`}
+const KEYSVG='<svg viewBox="0 0 18 26" aria-hidden="true"><path d="M9 1a7 7 0 0 0-3.6 13L3 25h12l-2.4-11A7 7 0 0 0 9 1z"/></svg>';
 // The Keyhole sits in the corner of the door, where the two rows of lamps meet.
 function holeHTML(){
   const p=g.hole==='on'?chosen():g.hole?.cat?g.hole:null,jam=g.cells.some(c=>c?.cat==='X');
   const k=p?(g.hole==='on'?'on pre':'full'):g.hole==='on'?'on':g.hole==='miss'?'':jam?'shut':G.canKey(g)?'ready':'';
   const say=p?`${p.code} ${p.pts}`:g.hole==='on'?'open, waiting for a score':g.hole==='miss'?'empty':jam?'shut by a Jam':G.canKey(g)?'ready to try':'waits for a full board without a Jam';
-  return `<button class="hole ${k}" data-a="info" data-n="hole" aria-label="Keyhole: ${say}">${p?`${p.code}<b>${p.pts}</b>`:'<svg viewBox="0 0 18 26" aria-hidden="true"><path d="M9 1a7 7 0 0 0-3.6 13L3 25h12l-2.4-11A7 7 0 0 0 9 1z"/></svg>'}</button>`}
+  return `<button class="hole ${k}" data-a="info" data-n="hole" aria-label="Keyhole: ${say}">${p?`${p.code}<b>${p.pts}</b>`:KEYSVG}</button>`}
 const unused=()=>Object.keys(NAMES).filter(c=>!['DB','X'].includes(c)&&!g.cells.some(x=>x?.cat===c)).map(c=>ABOUT[c][0]);
 const full=c=>c.cat==='face'?c.code:c.cat==='X'?'a Jam':c.cat==='DB'?'the Deadbolt':ABOUT[c.cat][0]; // the 5s, or the score's whole name
 const either=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' or '+a.at(-1);
@@ -284,6 +332,7 @@ function hint(){
   const ch=G.choices(g),p=chosen();
   if(g.hole==='on')return p?`${full(p)} in the Keyhole: ${p.pts} + ${R.keyhole} = ${p.pts+R.keyhole} points.`:ch.length?g.rolls<R.rolls?'It fits! Choose it, or roll again for more.':'It fits! Choose a score for the Keyhole.':G.canLeave(g)?`Nothing fits the Keyhole${G.canTumble(g)?', unless a Tumble helps':''}.`:`Still needed: ${either(unused())}. Hold dice and roll again.`;
   if(g.phase==='ready'&&g.daily)return g.turn===1?`Daily Vault, ${dayName(g.daily)}. You get one try. Roll to start.`:`Daily Vault: roll to start turn ${g.turn}.`;
+  if(g.phase==='ready'&&g.duel){const c=foe();return g.turn===1?`${c.name?poss(c.name)+' challenge':'Your friend’s challenge'}. You get one try. Roll to start.`:`Challenge: roll to start turn ${g.turn}.`}
   if(g.phase==='ready')return g.turn===1?(scores.length?scores.some(s=>s.hole!==undefined)?'Roll the dice to start.':'New: fill all nine cells without a Jam to try the Keyhole. Roll to start.':'New here? Take the first lesson, or roll to start.'):`Roll to start turn ${g.turn}.`;
   if(g.phase==='rolling'){
     if(p&&ui.at==null)return p.cat==='face'?`${full(p)} uses your only 1s–6s score this game. Tap a cell to place it.`:`Now tap an empty cell for ${full(p)}.`;
@@ -307,7 +356,7 @@ function acts(){
   if(ui.mode==='token')return btn('stop','Cancel')+btn('spend','Spend token',{m:1,off:ui.at==null});
   const token=btn('token','Use a token',{off:!g.cells.some((c,i)=>G.canOverwrite(g,i))});
   switch(g.phase){
-    case'ready':return(untouched(g)?(g.daily?btn('leave','Not now'):btn('lesson','First lesson')):token)+btn('roll','Roll',{m:1});
+    case'ready':return(untouched(g)?(special(g)?btn('leave','Not now'):btn('lesson','First lesson')):token)+btn('roll','Roll',{m:1});
     case'rolling':if(g.hole&&G.canLeave(g))return btn('empty','Leave it empty',{m:!G.canTumble(g)})+(G.canUndoTumble(g)?btn('untumble','Undo Tumble'):G.canTumble(g)?btn('tumble','Tumble',{m:1}):'');
       if(g.hole&&ui.pick)return btn('clear','Undo')+btn('lock','Turn the key',{m:1});
       if(ui.pick)return btn('clear','Undo')+btn('lock','Lock it in',{m:1,off:ui.at==null});
@@ -317,8 +366,8 @@ function acts(){
       return btn('old','Keep old',{m:!G.choices(g).length})+(G.choices(g).length?btn('replace','Replace',{m:1,off:!ui.pick}):'');
     case'full':if(G.canKey(g))return token+btn('key','Try the Keyhole',{m:1});
       return (g.hole?'':token)+btn('open','Open the vault',{m:1});
-    default:if(g.daily)return btn('leave',park.phase==='done'||untouched(park)?'New game':'Back to my game')+btn('share','Share',{m:1});
-      return btn('scores','Past scores')+btn('new','Play again',{m:1})}}
+    default:if(special(g))return btn('leave',park.phase==='done'||untouched(park)?'New game':'Back to my game')+(g.duel?btn('compare','Compare boards',{m:1}):btn('share','Share',{m:1}));
+      return btn('new','Play again')+btn('challenge','Challenge a friend',{m:1})}}
 // What the end screen adds: how near the next rank was, your best score, and the line that earned the most.
 function ending(s){
   const CLOSE=20,pts=n=>n===1?'1 point':n+' points',next=rankOf(scores.find(x=>x.id===g.id)||s)!==R.ranks[0][1]&&[...R.ranks].reverse().find(([from])=>from>s.total),gap=next&&next[0]-s.total;
@@ -341,12 +390,13 @@ function countUp(s){
 function draw(){
   cancelAnimationFrame(frame);
   const f=document.activeElement?.dataset?.a&&app.contains(document.activeElement)?`[data-a="${document.activeElement.dataset.a}"]`+(document.activeElement.dataset.n!=null?`[data-n="${document.activeElement.dataset.n}"]`:''):'';
-  const cells=preview(),s=G.score(g),done=g.phase==='done',found=done?newTreasures():null;now={};tipped=tip();marked=done?[]:step>=0?(want()[1]==='cell'?[want()[2]]:LINES[want()[2]]||[]):[suggested()];
-  app.innerHTML=`<header><button data-a="menu">${g.daily&&step<0?'Back':'New'}</button><div>Turn<b>${g.hole==='on'?'Key':g.turn+'/9'}</b></div><div>Roll<b>${g.rolls}/${g.phase==='over'?R.tokenRolls:R.rolls}</b></div><div>Tokens<b>${g.tokens}</b></div><div>Score<b>${s.cells+s.lines+s.hole}</b></div><button data-a="scores">Scores</button><button data-a="rules">Rules</button></header>
-  ${done?`<div class="res side"><div>${safe(treasuresFrom(scores),found)}<b class="total">${s.total}</b><div class="parts"><span><b>${s.cells}</b>Cells</span><span><b>${s.lines}</b>Lines</span><span><b>${s.tokens}</b>Tokens</span>${g.hole?`<span><b>${s.hole}</b>Keyhole</span>`:''}</div><b class="stamp">${rankOf(scores.find(x=>x.id===g.id)||s)}</b><div class="late">${[...found].map(i=>`<button class="found" data-a="treasures">${icon(i)}<span><strong>New treasure: ${TREASURES[i][0]}</strong>${TREASURES[i][1]}</span></button>`).join('')}${ending(s)}${g.daily?`<p>Daily Vault, ${dayName(g.daily)}.</p>`:played(today())?'':dailyCard()}</div></div></div>`:''}
+  const cells=preview(),s=G.score(g),done=g.phase==='done',found=done?newTreasures():null,vs=step<0&&g.duel?foe():null;app.className=vs&&!done?'duel':'';now={};tipped=tip();marked=done?[]:step>=0?(want()[1]==='cell'?[want()[2]]:LINES[want()[2]]||[]):[suggested()];
+  app.innerHTML=`<header><button data-a="menu">${special(g)&&step<0?'Back':'New'}</button><div>Turn<b>${g.hole==='on'?'Key':g.turn+'/9'}</b></div><div>Roll<b>${g.rolls}/${g.phase==='over'?R.tokenRolls:R.rolls}</b></div><div>Tokens<b>${g.tokens}</b></div><div>Score<b>${s.cells+s.lines+s.hole}</b></div><button data-a="scores">Scores</button><button data-a="rules">Rules</button></header>
+  ${vs&&!done?`<div class="bar"><div><span>${esc(poss(friend(vs)))} challenge</span><span>${vs.score.total} to beat</span></div><i style="--w:${Math.min(100,(s.cells+s.lines+s.hole)/Math.max(1,vs.score.total)*100)}%"></i></div>`:''}
+  ${done?`<div class="res side"><div>${safe(treasuresFrom(scores),found)}<b class="total">${s.total}</b><div class="parts"><span><b>${s.cells}</b>Cells</span><span><b>${s.lines}</b>Lines</span><span><b>${s.tokens}</b>Tokens</span>${g.hole?`<span><b>${s.hole}</b>Keyhole</span>`:''}</div><b class="stamp">${rankOf(scores.find(x=>x.id===g.id)||s)}</b><div class="late">${[...found].map(i=>`<button class="found" data-a="treasures">${icon(i)}<span><strong>New treasure: ${TREASURES[i][0]}</strong>${TREASURES[i][1]}</span></button>`).join('')}${vs?`<p class="big">${esc(verdict({score:s},vs))}</p>`:''}${vs&&!scores.some(x=>x.id===g.id)?'<p>This was your own vault, so it isn’t added to your past scores.</p>':ending(s)}${g.daily?`<p>Daily Vault, ${dayName(g.daily)}.</p>`:played(today())?'':dailyCard()}</div></div></div>`:''}
   <div class="door">${[0,1,2].map(r=>[0,1,2].map(c=>cellHTML(cells[r*3+c],r*3+c)).join('')+lampHTML('R'+(r+1),cells)).join('')}${['CA','CB','CC'].map(l=>lampHTML(l,cells)).join('')}${step<0?holeHTML():''}</div>
-  ${done?'':`<div class="side"><p id="hint" aria-live="polite"${tipped?' class="tip"':''}>${tipped?tipped.text:hint()}</p>${step>=0&&g.phase==='full'?'':`<div class="tray">${step<0&&!g.daily&&untouched(g)?dailyCard():g.dice.map(dieHTML).join('')}</div>`}${card(g.cells)}
-  <div class="picks">${step<0&&!g.daily&&untouched(g)&&scores.length?`<button class="chest" data-a="treasures">Your treasures: ${treasuresFrom(scores).size} of 12</button>`:ui.mode?'':G.choices(g).map(c=>`<button class="pick${want()?.[1]==='pick'&&want()[2]===c.code?' tipat':''}${AMBER.has(c.cat)?' am':c.cat==='DB'||c.cat==='X'?' sp':''}${ui.pick===c.code?' on':''}" data-a="pick" data-n="${c.code}"${(c.cat==='DB'&&tipped?.act==='deadbolt')?' data-tip':''} aria-pressed="${ui.pick===c.code}"><b>${c.code} ${c.pts}</b>${NAMES[c.cat]}</button>`).join('')}</div></div>`}
+  ${done?'':`<div class="side"><p id="hint" aria-live="polite"${tipped?' class="tip"':''}>${tipped?tipped.text:hint()}</p>${step>=0&&g.phase==='full'?'':`<div class="tray">${step<0&&!special(g)&&untouched(g)?dailyCard():g.dice.map(dieHTML).join('')}</div>`}${card(g.cells)}
+  <div class="picks">${step<0&&!special(g)&&untouched(g)?`${duelCard()}${scores.length?`<button class="chest" data-a="treasures">Your treasures: ${treasuresFrom(scores).size} of 12</button>`:''}<button class="chest" data-a="paste">Open a challenge link</button>`:ui.mode?'':G.choices(g).map(c=>`<button class="pick${want()?.[1]==='pick'&&want()[2]===c.code?' tipat':''}${AMBER.has(c.cat)?' am':c.cat==='DB'||c.cat==='X'?' sp':''}${ui.pick===c.code?' on':''}" data-a="pick" data-n="${c.code}"${(c.cat==='DB'&&tipped?.act==='deadbolt')?' data-tip':''} aria-pressed="${ui.pick===c.code}"><b>${c.code} ${c.pts}</b>${NAMES[c.cat]}</button>`).join('')}</div></div>`}
   <div class="acts">${acts()}</div>`;
   shown=now;rolling=[];if(counting&&done&&!matchMedia('(prefers-reduced-motion:reduce)').matches)countUp(s);counting=false;if(f)app.querySelector(f)?.focus({preventScroll:true})}
 
@@ -366,24 +416,38 @@ const DO={
   token(){ui={mode:'token',at:null}},
   spend(){if(ui.at!=null&&G.spend(g,ui.at)){ui={};rolling=all();return 1}},
   old(){if(G.settle(g,null)){ui={};return 1}},replace(){if(ui.pick&&G.settle(g,ui.pick)){ui={};return 1}},
-  open(){if(!G.finish(g))return;const s=G.score(g),x={id:g.id,when:Date.now(),...s,tokenRolls:R.tokenRolls,...(g.daily&&{daily:g.daily}),...(g.hole?.cat&&{key:g.hole.code+':'+g.hole.pts+(g.hole.t?'T':'')}),board:g.cells.map(c=>c.code+':'+c.pts+(c.t?'T':'')).join(' ')};merge([x]);store?.score(x);counting=true;scrollTo(0,0);return 1},
+  open(){if(!G.finish(g))return;const s=G.score(g),x={id:g.id,when:Date.now(),...s,seed:g.seed,tokenRolls:R.tokenRolls,...(g.duel&&{duel:true}),...(g.daily&&{daily:g.daily}),...(g.hole?.cat&&{key:g.hole.code+':'+g.hole.pts+(g.hole.t?'T':'')}),board:g.cells.map(c=>c.code+':'+c.pts+(c.t?'T':'')).join(' ')};const d=g.duel&&duels.find(x=>x.seed===g.seed),own=d&&d.own;
+    if(d){d.mine=LK.pack(g,me);delete d.g}
+    if(!own){merge([x]);store?.score(x)}counting=true;scrollTo(0,0);return 1},
   new(){dlg.close();g=fresh();ui={};shown=null;scrollTo(0,0);return 1},
   daily(){dlg.close();const t=today(),s=played(t);if(s)return showShare(s);
-    if(day?.daily!==t)day=freshDay(t);if(!g.daily)park=g;g=day;ui={};shown=null;scrollTo(0,0);return 1},
+    if(day?.daily!==t)day=freshDay(t);if(!special(g))park=g;g=day;ui={};shown=null;scrollTo(0,0);return 1},
   leave(){g=park.phase==='done'?fresh():park;park=null;ui={};shown=null;scrollTo(0,0);return 1},
   share(){const s=dlg.open?sharing:played(g.daily);
     if(navigator.share&&matchMedia('(pointer:coarse)').matches)navigator.share({text:shareText(s)}).catch(e=>{if(e.name!=='AbortError')copy(s)});else copy(s)},
+  // Challenges: send one, take one on, compare the boards.
+  challenge(){const s=scores.find(x=>x.id===g.id);if(s&&!s.seed){s.seed=g.seed;local()}
+    say(`<h2 tabindex="-1" autofocus>Challenge a friend</h2><p>They get the same dice you had, and see your score before they play.</p>${boardHTML({cells:g.cells,hole:g.hole?.cat?g.hole:null},'one')}
+    <label>Your nickname<input id="nick" maxlength="${LK.NAME_MAX}" value="${esc(me)}" placeholder="Optional" autocomplete="off" enterkeyhint="done"><small>Kept on this device and sent inside the link.</small></label>
+    <p id="note" role="status">The message you’ll send:</p><pre id="msg">${esc(challengeText())}</pre><div class="acts stick">${btn('close','Not now')}${btn('send',framed?'Copy the link':'Send the link',{m:1})}</div>`)},
+  send(){const text=challengeText(),copyIt=async()=>{let ok=false;try{await navigator.clipboard.writeText(text);ok=true}catch{}const n=$('note');if(n){n.textContent=ok?'Copied. Paste it into a message:':'Press and hold the text below to copy it:';n.scrollIntoView({block:'nearest'})}};
+    if(!framed&&navigator.share&&matchMedia('(pointer:coarse)').matches)navigator.share({text}).catch(e=>{if(e.name!=='AbortError')copyIt()});else copyIt()},
+  paste(){say(`<h2>Open a challenge link</h2><label>Paste the link or the whole message<textarea id="link" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea></label><div class="acts">${btn('close','Close')}${btn('openlink','Open',{m:1})}</div>`)},
+  openlink(){openChallenge($('link').value)},
+  accept(){const c=invited;invited=null;if(!c)return;const n=newGame(c.seed);n.id='duel-'+c.seed;n.duel=c.code;const d={seed:c.seed,code:c.code,own:ownVault(c.seed),g:n};duels.unshift(d);enterDuel(d);return 1},
+  resume(){const d=duels.find(x=>!x.mine);if(d){enterDuel(d);return 1}},
+  compare(){const d=duels.find(x=>x.seed===g.seed);if(d?.mine)showCompare(d)},
   lesson(){aside=g;g=newGame(0,{turns:LESSON_DICE});g.id='lesson';step=0;ui={};shown=null;scrollTo(0,0)},
   more(){if(LESSON[step+1][2]==='board')Object.assign(g,{cells:[...LESSON_BOARD],phase:'full',turn:9})},
   fromrules(){dlg.close();DO.lesson()},
   skip(){leaveLesson()},next(){leaveLesson()},
-  menu(){if(step>=0)return leaveLesson();if(g.daily)return DO.leave();if(g.phase==='done'||(g.phase==='ready'&&g.turn===1))return DO.new();
+  menu(){if(step>=0)return leaveLesson();if(special(g))return DO.leave();if(g.phase==='done'||(g.phase==='ready'&&g.turn===1))return DO.new();
     say(`<h2>Start a new game?</h2><p>The game in progress will be lost.</p>${played(today())?'':`<p>The Daily Vault is separate, so playing it keeps this game.</p>${dailyCard()}`}<div class="acts">${btn('close','Keep playing')}${btn('new','New game',{m:1})}</div>`)},
   close(){dlg.close()},
   treasures(){const got=treasuresFrom(scores),d=days(scores);
     say(`<h2>Your treasures</h2><p>${got.size===12?'You have all 12. The vault is complete!':`${got.size} of 12. Each goal you meet adds a treasure to your vault for good.`}</p>${safe(got)}<ul class="goals">${TREASURES.map(([name,goal],i)=>`<li class="${got.has(i)?'got':''}">${icon(i,!got.has(i))}<span><b>${name}</b>${goal}${i===7&&!got.has(7)?` (${d} so far)`:''}</span>${got.has(i)?'<em>Earned</em>':''}</li>`).join('')}</ul><div class="acts">${btn('close','Done',{m:1})}</div>`)},
   scores(){const n=scores.length,t=scores.map(s=>s.total);
-    say(`<h2>Past scores</h2><button class="chest" data-a="treasures">Your treasures: ${treasuresFrom(scores).size} of 12</button>${n?`<p>${n} played. Average ${Math.round(t.reduce((a,b)=>a+b)/n)}, best ${Math.max(...t)}.</p>${scores.slice(0,60).map(s=>`<div class="past"><b>${esc(s.total)}</b><span>${rankOf(s)}${s.daily?', Daily Vault':''}<br>Cells ${esc(s.cells)}, lines ${esc(s.lines)}, tokens ${esc(s.tokens)}${s.hole?', Keyhole '+esc(s.hole):''}</span><small>${esc(new Date(s.when).toLocaleDateString(undefined,{day:'numeric',month:'short'}))}</small></div>`).join('')}`:'<p>Finish a game and it will show here.</p>'}<div class="acts">${btn('close','Done',{m:1})}</div>`)},
+    say(`<h2>Past scores</h2><button class="chest" data-a="treasures">Your treasures: ${treasuresFrom(scores).size} of 12</button>${n?`<p>${n} played. Average ${Math.round(t.reduce((a,b)=>a+b)/n)}, best ${Math.max(...t)}.</p>${scores.slice(0,60).map(s=>`<div class="past"><b>${esc(s.total)}</b><span>${rankOf(s)}${s.daily?', Daily Vault':s.duel?', Challenge':''}<br>Cells ${esc(s.cells)}, lines ${esc(s.lines)}, tokens ${esc(s.tokens)}${s.hole?', Keyhole '+esc(s.hole):''}</span><small>${esc(new Date(s.when).toLocaleDateString(undefined,{day:'numeric',month:'short'}))}</small></div>`).join('')}`:'<p>Finish a game and it will show here.</p>'}<div class="acts">${btn('close','Done',{m:1})}</div>`)},
   rules(){const d=a=>'<dl>'+a.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('')+'</dl>';
     say(`<h2>How to play</h2>${step<0?`<div class="acts">${btn('fromrules','Play the first lesson')}</div>`:''}<p>Each turn, roll up to three times, holding any dice you like. Then put one score in one empty cell. After nine turns the vault opens.</p><p><strong>The Keyhole:</strong> there are ten scores but only nine cells. If you fill all nine without a Jam, you get one extra turn to roll a score you haven't used. Its points count, plus 25. There are no line bonuses. You can Tumble, which halves the score but not the 25. Using the Deadbolt is fine. Tokens have to be used before you try the Keyhole, and replacing a Jam with a token opens it again. If nothing fits, you lose nothing.</p><p><strong>Tumble:</strong> once a turn, from Roll 2, turn one die up or down by one. A 1 can turn down to a 6, and a 6 up to a 1. That turn's score is halved, rounded down.</p><div class="pic" role="img" aria-label="For example, a 4 turned up to a 5">${dieSVG(4)}<b style="margin-right:4px">→</b>${dieSVG(5)}</div><p><strong>Tips:</strong> the Tumble button glows after your last roll if a Tumble is likely to gain points. The token button glows when, on average, a token would gain more than its 10 points. When nothing fits, the Deadbolt glows if you still have it.</p>
     <p>The strip under the dice lists every score. Each can be used once, and is crossed off when it has been. Tap any score or lamp to see what it means.</p><h3>Blue scores, once each</h3>${d([['1s–6s','Pick one face, once per game: matching dice × 2, up to 40. After that, all of 1s to 6s are used up.'+dicePic('5s')],['3K','Three of a kind: total of all dice'+dicePic('3K')],['4K','Four of a kind: total of all dice&nbsp;+&nbsp;10'+dicePic('4K')],['FH','Full house: 25'+dicePic('FH')],['LK','Lockout, five of a kind: 50'+dicePic('LK')]])}
@@ -393,6 +457,7 @@ const DO={
     <h3>Deadbolt and Jam</h3><p>The Deadbolt scores 0 and can be placed once. It matches either colour and counts as 20 for the Golden Key. Escalation then uses the other two cells and earns 20.</p><p>If nothing fits, you can place a Jam. It scores 0 and stops every bonus on its row and column.</p>
     <h3>Security Tokens</h3><p>Between turns, or when the board is full, spend a token to try to improve a filled cell. Roll all five dice, hold any you like, then roll once more if you want to. No Tumble. You can only replace the cell with a higher score, and you may keep the old one. Each unused token is worth 10.</p>
     <h3>Daily Vault</h3><p>One game a day, with the same dice for everyone. If you and a friend roll the same dice again on the same roll, you both see the same numbers. You get one try, and can stop and come back until midnight. Share your board afterwards: it shows your colours and bonuses, but not your dice.</p>
+    <h3>Challenges</h3><p>After a game, send a friend the link. They get the same dice and one try to beat your score. If someone sends you a link, open it, or choose Open a challenge link before you start a new game.</p>
     <h3>Treasures</h3><p>There are 12 goals, such as winning all six bolts in one game. Each one you meet adds a treasure to your vault for good. See them all under Scores.</p>
     <h3>Ranks</h3>${d([['490+','Master Locksmith'],['380+','Safecracker'],['300+','Tumbler']])}<div class="acts">${btn('close','Done',{m:1})}</div>`)}
 };
@@ -400,6 +465,7 @@ let sharing=null;
 function showShare(s,note='A new vault opens tomorrow.'){sharing=s;say(`<h2>Your Daily Vault</h2><p id="note" role="status">${note}</p><pre>${esc(shareText(s))}</pre><div class="acts">${btn('close','Done')}${btn('share','Share',{m:1})}</div>`)}
 async function copy(s){let ok=false;try{await navigator.clipboard.writeText(shareText(s));ok=true}catch{}showShare(s,ok?'Copied. Paste it into a message.':'Press and hold the text below to copy it.')}
 function say(h){if(dlg.open)dlg.close();dlg.innerHTML=h;dlg.showModal();dlg.scrollTop=0}
+dlg.addEventListener('input',e=>{if(e.target.id==='nick'){me=LK.cleanName(e.target.value);$('msg').textContent=challengeText();local()}});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]'),was=asked;hideInfo();
   if(b?.dataset.a==='info'&&!app.querySelector('.counting')){if(b.dataset.n!==was)showInfo(b.dataset.n,b);return}
   if(!b&&app.querySelector('.counting'))return draw();if(!b||b.disabled)return;touched=true;
@@ -414,8 +480,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]'),was=a
 function bringTrial(){
   try{const t=JSON.parse(localStorage.getItem(TRIAL));if(!t||localStorage.getItem(MOVED))return;
     const have=new Set(scores.map(s=>s.id));merge((Array.isArray(t.scores)?t.scores:[]).filter(s=>!have.has(s?.id)));
-    if(!g.daily&&untouched(g)&&okGame(t.g)&&!t.g.daily&&t.g.phase!=='done')g=t.g;
-    if(!g.daily&&t.day?.daily===today()&&okGame(t.day)&&day?.daily!==today()&&!played(today()))day=t.day;
+    if(!special(g)&&untouched(g)&&okGame(t.g)&&!t.g.daily&&t.g.phase!=='done')g=t.g;
+    if(!special(g)&&t.day?.daily===today()&&okGame(t.day)&&day?.daily!==today()&&!played(today()))day=t.day;
     local();localStorage.setItem(MOVED,'1')}catch{}}
 function start(h){
   let s=null;try{s=JSON.parse(localStorage.getItem(KEY))}catch{}
@@ -423,8 +489,10 @@ function start(h){
   if(s){if(okGame(s.g))g=s.g;scores=Array.isArray(s.scores)?s.scores:[];stamp=s.stamp||0;
     if(s.day?.daily&&okGame(s.day)){day=s.day;
       // Back to the Daily Vault if that's what was on screen, unless it's a finished one from another day.
-      if(s.onDay&&(day.phase!=='done'||day.daily===today())){park=g;g=day}}}
-  bringTrial();draw();connect().catch(()=>{})}
-const hot=window.claude?.hot;hot?.snapshot?.(()=>({g:real(),scores,stamp,day,onDay:!!(aside||g).daily}));
+      if(s.onDay&&(day.phase!=='done'||day.daily===today())){park=g;g=day}}
+    me=LK.cleanName(s.me);duels=(Array.isArray(s.duels)?s.duels:[]).filter(okDuel);
+    const d=s.onDuel&&duels.find(x=>x.seed===s.onDuel&&!x.mine);if(d&&!special(g)){park=g;g=d.g}}
+  bringTrial();draw();readLink();addEventListener('hashchange',readLink);connect().catch(()=>{})}
+const hot=window.claude?.hot;hot?.snapshot?.(saved);
 hot?.ready?hot.ready(start):start(hot?.data??{});
 }</script></body></html>

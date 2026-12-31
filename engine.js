@@ -274,5 +274,42 @@ function tokenTip(g) {
   });
   return best && best.gain >= R.tokenPts + (full ? 1 : 8) ? best : null;
 }
-root.LK = { tumbleTip, tokenTip, bestPlacement, R, POS, LINES, AMBER, options, bonus, seeded, dailySeed, newGame, G, lamp, needs };
+// ---- Challenges. A finished board, its dice seed and a nickname, packed into a link. No server is involved.
+// 'c1-', then in base 36: seed (13), tokens left (1), nine cells and the Keyhole (3 each), a check (4), then the nickname as UTF-8 hex.
+// A cell is its place in CODES, plus CODES.length if tumbled (1), then its points (2). An empty Keyhole is 'z00'.
+const CODES = ['1s', '2s', '3s', '4s', '5s', '6s', '3K', '4K', 'FH', 'LK', 'SS', 'LS', 'UL', 'OL', 'LP', 'DB', 'X'];
+const NAME_MAX = 14;
+const b36 = (n, w) => n.toString(36).padStart(w, '0');
+/** Trims a nickname and drops invisible characters, including ones that reverse the text around them. */
+const cleanName = s => [...String(s ?? '').replace(/[\p{Cc}\p{Cs}\u200b\u200e\u200f\u202a-\u202e\u2060-\u206f\ufeff]/gu, ' ').replace(/\s+/g, ' ').trim()].slice(0, NAME_MAX).join('').trim();
+// FNV-1a. It catches a link that was cut short or mistyped, not someone who sets out to cheat.
+function check(s) { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return b36(h % 36 ** 4, 4); }
+const packCell = c => c?.cat ? b36(CODES.indexOf(c.code) + (c.t ? CODES.length : 0), 1) + b36(c.pts, 2) : 'z00';
+function pack(g, name) {
+  const body = b36(BigInt(g.seed), 13) + g.tokens + g.cells.map(packCell).join('') + packCell(g.hole);
+  const hex = [...new TextEncoder().encode(cleanName(name))].map(x => x.toString(16).padStart(2, '0')).join('');
+  return 'c1-' + body + check(body + hex) + hex;
+}
+function unpackCell(s) {
+  const n = parseInt(s[0], 36), code = CODES[n % CODES.length], t = n >= CODES.length, pts = parseInt(s.slice(1), 36), face = /^\ds$/.test(code);
+  const c = { cat: face ? 'face' : code, code, pts, t };
+  if (n >= 2 * CODES.length) return null;
+  if (code === 'X') return pts || t ? null : c;
+  if (face) return [1, 2, 3, 4, 5].some(k => { const p = Math.min(k * parseInt(code) * 2, R.faceCap); return pts === (t ? Math.floor(p / 2) : p); }) ? c : null;
+  return possible().some(o => o.cat === code && o.pts === pts && o.t === t) ? c : null;
+}
+/** The challenge in a link or message: {code, seed, name, tokens, cells, hole, score}. Null if there isn't a whole one. */
+function unpack(text) {
+  const m = /c1-([0-9a-z]{13})([0-2])([0-9a-z]{27})([0-9a-z]{3})([0-9a-z]{4})((?:[0-9a-f]{2})*)(?![0-9a-z])/i.exec(String(text)); if (!m) return null;
+  const [code, sd, tk, cs, hs, ck, hex] = m.map(x => x.toLowerCase());
+  if (check(sd + tk + cs + hs + hex) !== ck) return null;
+  const seed = [...sd].reduce((a, c) => a * 36n + BigInt(parseInt(c, 36)), 0n), cells = cs.match(/.../g).map(unpackCell), hole = hs === 'z00' ? null : unpackCell(hs);
+  if (seed > M || cells.includes(null) || (hs !== 'z00' && !hole)) return null;
+  const all = [...cells, ...(hole ? [hole] : [])], cats = all.map(c => c.cat).filter(c => c !== 'X');
+  if (new Set(cats).size !== cats.length || (hole && (['DB', 'X'].includes(hole.cat) || cells.some(c => c.cat === 'X')))) return null;
+  let name; try { name = cleanName(new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(hex.match(/../g) || [], x => parseInt(x, 16)))); } catch { return null; }
+  const g = { seed: String(seed), tokens: +tk, cells, hole };
+  return { code, name, ...g, score: G.score(g) };
+}
+root.LK = { pack, unpack, cleanName, NAME_MAX, tumbleTip, tokenTip, bestPlacement, R, POS, LINES, AMBER, options, bonus, seeded, dailySeed, newGame, G, lamp, needs };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
