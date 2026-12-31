@@ -183,27 +183,42 @@ function boardHTML(x,cls=''){
   return `<div class="door ${cls}" role="img" aria-label="${x.cells.map((c,i)=>POS[i]+' '+(c.cat==='DB'||c.cat==='X'?NAMES[c.cat]:c.code+' '+c.pts)).join(', ')}">${[0,1,2].map(r=>[0,1,2].map(c=>{const o=x.cells[r*3+c],k=o.cat==='DB'?3:o.cat==='X'?4:AMBER.has(o.cat)?2:1;return `<span class="cell" style="background-position:${k*25}% 0">${k<3?`<b>${o.code}</b><b>${o.pts}</b>${o.t?'<span class="t">T</span>':''}`:''}</span>`}).join('')+dot('R'+(r+1),x)).join('')}${['CA','CB','CC'].map(l=>dot(l,x)).join('')}<span class="hole${x.hole?' full':''}">${x.hole?`<b>${x.hole.pts}</b>`:KEYSVG}</span></div>`}
 const dot=(l,x)=>{const s=lamp(x.cells,l);return `<span class="lamp ${s.state}"><i></i>${s.state==='won'?'+'+s.pts:''}</span>`};
 const verdict=(you,them)=>{const d=you.score.total-them.score.total;return d>0?`You won by ${d}!`:d<0?`${friend(them)} won by ${-d}`:'It’s a draw!'};
-function showCompare(d){
-  const you=LK.unpack(d.mine),them=LK.unpack(d.code),a=you.score,b=them.score,up=a.total>=b.total,[w,l]=up?[a,b]:[b,a];
+// The message in the box that's open, made afresh as the nickname is typed.
+let message=challengeText,comparing=null;
+const againstMe=d=>[LK.unpack(d.mine),LK.unpack(d.code)];
+function resultText(){const [you,them]=againstMe(comparing),a=you.score.total,b=them.score.total;
+  return `${a>b?`I beat your score in Locksmith, ${a} to ${b}!`:a<b?`Your Locksmith score stands: ${b} to my ${a}.`:`We drew in Locksmith, ${a} each!`} See both boards.\n\n${HOME}#${LK.packResult(them.code,LK.pack(you,me))}`}
+const sendBox=()=>`<label>Your nickname<input id="nick" maxlength="${LK.NAME_MAX}" value="${esc(me)}" placeholder="Optional" autocomplete="off" enterkeyhint="done"><small>Kept on this device and sent inside the link.</small></label>
+    <p id="note" role="status">The message you’ll send:</p><pre id="msg">${esc(message())}</pre><div class="acts stick">${btn('close','Not now')}${btn('send',framed?'Copy the link':'Send the link',{m:1})}</div>`;
+/** Two boards side by side. `d` is your own finished challenge, whose result can be sent. Without it, this is a result that came back. */
+function showCompare(you,them,d){
+  comparing=d;const a=you.score,b=them.score,up=a.total>=b.total,[w,l]=up?[a,b]:[b,a];
   const side=(n,x,top)=>`<div${top?' class="top"':''}><strong>${esc(n)}</strong><b>${x.score.total}</b>${boardHTML(x)}</div>`;
-  say(`<h2 tabindex="-1" autofocus>${esc(verdict(you,them))}</h2><div class="duo">${side('You',you,a.total>=b.total)}${side(friend(them),them,b.total>=a.total)}</div>
+  say(`<h2 tabindex="-1" autofocus>${esc(verdict(you,them))}</h2>${d?'':`<p>${esc(friend(them))} has played your vault.</p>`}<div class="duo">${side('You',you,a.total>=b.total)}${side(friend(them),them,b.total>=a.total)}</div>
     <table class="sums">${[['Cells','cells'],['Lines','lines'],['Tokens','tokens'],['Keyhole','hole']].map(([t,k])=>`<tr><td${a[k]>b[k]?' class="top"':''}>${a[k]}</td><th scope="row">${t}</th><td${b[k]>a[k]?' class="top"':''}>${b[k]}</td></tr>`).join('')}</table>
-    ${w.total>l.total&&w.total-w.hole<=l.total-l.hole?`<p>${up?'Your':esc(poss(friend(them)))} Keyhole made the difference.</p>`:''}<div class="acts">${btn('close','Done',{m:1})}</div>`)}
+    ${w.total>l.total&&w.total-w.hole<=l.total-l.hole?`<p>${up?'Your':esc(poss(friend(them)))} Keyhole made the difference.</p>`:''}<div class="acts stick">${d?btn('close','Done')+btn('result','Send the result',{m:1}):btn('close','Done',{m:1})}</div>`)}
+// The person who set the vault sees their own board first. So does anyone else, unless this is the device that played it.
+function openResult({you,them}){
+  if(step>=0)leaveLesson();draw();
+  const d=duels.find(x=>x.seed===them.seed&&x.mine);
+  if(d&&!ownVault(them.seed)){d.code=them.code;local();return showCompare(...againstMe(d),d)}
+  showCompare(them,you)}
 let invited=null;
 /** Opens the challenge in a link or a pasted message. */
 function openChallenge(text){
+  const back=LK.unpackResult(text);if(back)return openResult(back);
   const c=LK.unpack(text);
-  if(!c)return say(`<h2>That link isn’t whole</h2><p>Part of the challenge is missing. Ask for it to be sent again, or copy the whole message and paste it in.</p><div class="acts">${btn('close','Close')}${btn('paste','Paste a link',{m:1})}</div>`);
+  if(!c)return say(`<h2>That link isn’t whole</h2><p>Part of it is missing. Ask for it to be sent again, or copy the whole message and paste it in.</p><div class="acts">${btn('close','Close')}${btn('paste','Paste a link',{m:1})}</div>`);
   if(step>=0)leaveLesson();
   const d=duels.find(x=>x.seed===c.seed);
-  if(d?.mine){d.code=c.code;local();draw();return showCompare(d)}
+  if(d?.mine){d.code=c.code;local();draw();return showCompare(...againstMe(d),d)}
   if(d){d.code=d.g.duel=c.code;enterDuel(d);keep();return draw()}
   invited=c;const own=ownVault(c.seed);
   draw();say(`<h2 tabindex="-1" autofocus>${c.name?esc(c.name)+' has challenged you!':'You’ve been challenged!'}</h2><div class="beat">Score to beat<b>${c.score.total}</b>${rankOf(c.score)}</div>
     <ul><li>You get the same dice ${c.name?esc(c.name):'your friend'} had.</li><li>You get one try. You can stop and come back.</li><li>Your own game is kept safe.</li>${own?'<li>This is your own vault, so this game won’t be added to your past scores.</li>':''}</ul><div class="acts">${btn('close','Not now')}${btn('accept','Play the vault',{m:1})}</div>`)}
-const ownVault=seed=>[g,park].some(x=>x&&!x.duel&&x.seed===seed)||scores.some(s=>s.seed===seed);
+const ownVault=seed=>[g,park].some(x=>x&&!x.duel&&x.seed===seed)||scores.some(s=>s.seed===seed&&!s.duel);
 function enterDuel(d){if(dlg.open)dlg.close();if(!special(g))park=g;g=d.g;ui={};shown=null;scrollTo(0,0)}
-function readLink(){const h=location.hash;if(!/^#c\d-/i.test(h))return;try{history.replaceState(null,'',location.pathname+location.search)}catch{}openChallenge(h)}
+function readLink(){const h=location.hash;if(!/^#[cr]\d-/i.test(h))return;try{history.replaceState(null,'',location.pathname+location.search)}catch{}openChallenge(h)}
 function duelCard(){const d=duels.find(x=>!x.mine);if(!d)return '';const c=LK.unpack(d.code);
   return `<button class="chest" data-a="resume">${untouched(d.g)?'Play':'Continue'} ${c.name?esc(poss(c.name))+' challenge':'your challenge'}: ${c.score.total} to beat</button>`}
 const real=()=>{const x=aside||g;return special(x)?park:x},want=()=>step<0?null:LESSON[step],wantDie=i=>want()?.[1]==='die'&&want()[2].includes(i)&&!g.held.includes(i);
@@ -426,17 +441,16 @@ const DO={
   share(){const s=dlg.open?sharing:played(g.daily);
     if(navigator.share&&matchMedia('(pointer:coarse)').matches)navigator.share({text:shareText(s)}).catch(e=>{if(e.name!=='AbortError')copy(s)});else copy(s)},
   // Challenges: send one, take one on, compare the boards.
-  challenge(){const s=scores.find(x=>x.id===g.id);if(s&&!s.seed){s.seed=g.seed;local()}
-    say(`<h2 tabindex="-1" autofocus>Challenge a friend</h2><p>They get the same dice you had, and see your score before they play.</p>${boardHTML({cells:g.cells,hole:g.hole?.cat?g.hole:null},'one')}
-    <label>Your nickname<input id="nick" maxlength="${LK.NAME_MAX}" value="${esc(me)}" placeholder="Optional" autocomplete="off" enterkeyhint="done"><small>Kept on this device and sent inside the link.</small></label>
-    <p id="note" role="status">The message you’ll send:</p><pre id="msg">${esc(challengeText())}</pre><div class="acts stick">${btn('close','Not now')}${btn('send',framed?'Copy the link':'Send the link',{m:1})}</div>`)},
-  send(){const text=challengeText(),copyIt=async()=>{let ok=false;try{await navigator.clipboard.writeText(text);ok=true}catch{}const n=$('note');if(n){n.textContent=ok?'Copied. Paste it into a message:':'Press and hold the text below to copy it:';n.scrollIntoView({block:'nearest'})}};
+  challenge(){const s=scores.find(x=>x.id===g.id);if(s&&!s.seed){s.seed=g.seed;local()}message=challengeText;
+    say(`<h2 tabindex="-1" autofocus>Challenge a friend</h2><p>They get the same dice you had, and see your score before they play.</p>${boardHTML({cells:g.cells,hole:g.hole?.cat?g.hole:null},'one')}${sendBox()}`)},
+  send(){const text=message(),copyIt=async()=>{let ok=false;try{await navigator.clipboard.writeText(text);ok=true}catch{}const n=$('note');if(n){n.textContent=ok?'Copied. Paste it into a message:':'Press and hold the text below to copy it:';n.scrollIntoView({block:'nearest'})}};
     if(!framed&&navigator.share&&matchMedia('(pointer:coarse)').matches)navigator.share({text}).catch(e=>{if(e.name!=='AbortError')copyIt()});else copyIt()},
   paste(){say(`<h2>Open a challenge link</h2><label>Paste the link or the whole message<textarea id="link" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea></label><div class="acts">${btn('close','Close')}${btn('openlink','Open',{m:1})}</div>`)},
   openlink(){openChallenge($('link').value)},
   accept(){const c=invited;invited=null;if(!c)return;const n=newGame(c.seed);n.id='duel-'+c.seed;n.duel=c.code;const d={seed:c.seed,code:c.code,own:ownVault(c.seed),g:n};duels.unshift(d);enterDuel(d);return 1},
   resume(){const d=duels.find(x=>!x.mine);if(d){enterDuel(d);return 1}},
-  compare(){const d=duels.find(x=>x.seed===g.seed);if(d?.mine)showCompare(d)},
+  compare(){const d=duels.find(x=>x.seed===g.seed);if(d?.mine)showCompare(...againstMe(d),d)},
+  result(){if(!comparing)return;message=resultText;say(`<h2 tabindex="-1" autofocus>Send the result</h2><p>They’ll see who won, and both boards.</p>${sendBox()}`)},
   lesson(){aside=g;g=newGame(0,{turns:LESSON_DICE});g.id='lesson';step=0;ui={};shown=null;scrollTo(0,0)},
   more(){if(LESSON[step+1][2]==='board')Object.assign(g,{cells:[...LESSON_BOARD],phase:'full',turn:9})},
   fromrules(){dlg.close();DO.lesson()},
@@ -457,7 +471,7 @@ const DO={
     <h3>Deadbolt and Jam</h3><p>The Deadbolt scores 0 and can be placed once. It matches either colour and counts as 20 for the Golden Key. Escalation then uses the other two cells and earns 20.</p><p>If nothing fits, you can place a Jam. It scores 0 and stops every bonus on its row and column.</p>
     <h3>Security Tokens</h3><p>Between turns, or when the board is full, spend a token to try to improve a filled cell. Roll all five dice, hold any you like, then roll once more if you want to. No Tumble. You can only replace the cell with a higher score, and you may keep the old one. Each unused token is worth 10.</p>
     <h3>Daily Vault</h3><p>One game a day, with the same dice for everyone. If you and a friend roll the same dice again on the same roll, you both see the same numbers. You get one try, and can stop and come back until midnight. Share your board afterwards: it shows your colours and bonuses, but not your dice.</p>
-    <h3>Challenges</h3><p>After a game, send a friend the link. They get the same dice and one try to beat your score. If someone sends you a link, open it, or choose Open a challenge link before you start a new game.</p>
+    <h3>Challenges</h3><p>After a game, send a friend the link. They get the same dice and one try to beat your score. When they finish, they can send the result back so you both see who won. If someone sends you a link, open it, or choose Open a challenge link before you start a new game.</p>
     <h3>Treasures</h3><p>There are 12 goals, such as winning all six bolts in one game. Each one you meet adds a treasure to your vault for good. See them all under Scores.</p>
     <h3>Ranks</h3>${d([['490+','Master Locksmith'],['380+','Safecracker'],['300+','Tumbler']])}<div class="acts">${btn('close','Done',{m:1})}</div>`)}
 };
@@ -465,7 +479,7 @@ let sharing=null;
 function showShare(s,note='A new vault opens tomorrow.'){sharing=s;say(`<h2>Your Daily Vault</h2><p id="note" role="status">${note}</p><pre>${esc(shareText(s))}</pre><div class="acts">${btn('close','Done')}${btn('share','Share',{m:1})}</div>`)}
 async function copy(s){let ok=false;try{await navigator.clipboard.writeText(shareText(s));ok=true}catch{}showShare(s,ok?'Copied. Paste it into a message.':'Press and hold the text below to copy it.')}
 function say(h){if(dlg.open)dlg.close();dlg.innerHTML=h;dlg.showModal();dlg.scrollTop=0}
-dlg.addEventListener('input',e=>{if(e.target.id==='nick'){me=LK.cleanName(e.target.value);$('msg').textContent=challengeText();local()}});
+dlg.addEventListener('input',e=>{if(e.target.id==='nick'){me=LK.cleanName(e.target.value);$('msg').textContent=message();local()}});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]'),was=asked;hideInfo();
   if(b?.dataset.a==='info'&&!app.querySelector('.counting')){if(b.dataset.n!==was)showInfo(b.dataset.n,b);return}
   if(!b&&app.querySelector('.counting'))return draw();if(!b||b.disabled)return;touched=true;

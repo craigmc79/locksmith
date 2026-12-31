@@ -300,8 +300,8 @@ function unpackCell(s) {
 }
 /** The challenge in a link or message: {code, seed, name, tokens, cells, hole, score}. Null if there isn't a whole one. */
 function unpack(text) {
-  const m = /c1-([0-9a-z]{13})([0-2])([0-9a-z]{27})([0-9a-z]{3})([0-9a-z]{4})((?:[0-9a-f]{2})*)(?![0-9a-z])/i.exec(String(text)); if (!m) return null;
-  const [code, sd, tk, cs, hs, ck, hex] = m.map(x => x.toLowerCase());
+  const m = /(?:^|[^0-9a-z])(c1-)([0-9a-z]{13})([0-2])([0-9a-z]{27})([0-9a-z]{3})([0-9a-z]{4})((?:[0-9a-f]{2})*)(?![0-9a-z])/i.exec(String(text)); if (!m) return null;
+  const [, mark, sd, tk, cs, hs, ck, hex] = m.map(x => x.toLowerCase()), code = mark + sd + tk + cs + hs + ck + hex;
   if (check(sd + tk + cs + hs + hex) !== ck) return null;
   const seed = [...sd].reduce((a, c) => a * 36n + BigInt(parseInt(c, 36)), 0n), cells = cs.match(/.../g).map(unpackCell), hole = hs === 'z00' ? null : unpackCell(hs);
   if (seed > M || cells.includes(null) || (hs !== 'z00' && !hole)) return null;
@@ -311,5 +311,12 @@ function unpack(text) {
   const g = { seed: String(seed), tokens: +tk, cells, hole };
   return { code, name, ...g, score: G.score(g) };
 }
-root.LK = { pack, unpack, cleanName, NAME_MAX, tumbleTip, tokenTip, bestPlacement, R, POS, LINES, AMBER, options, bonus, seeded, dailySeed, newGame, G, lamp, needs };
+// A result going back: 'r1-', the challenge, '-', then the board that answered it. Both as above, without their 'c1-'.
+const packResult = (challenge, reply) => 'r1-' + challenge.slice(3) + '-' + reply.slice(3);
+/** The result in a link or message: {them, you}, where `them` set the challenge and `you` played it. Null if there isn't a whole one. */
+function unpackResult(text) {
+  const m = /(?:^|[^0-9a-z])r1-([0-9a-z]+)-([0-9a-z]+)/i.exec(String(text)), them = m && unpack('c1-' + m[1]), you = m && unpack('c1-' + m[2]);
+  return them && you && them.seed === you.seed ? { them, you } : null;
+}
+root.LK = { packResult, unpackResult, pack, unpack, cleanName, NAME_MAX, tumbleTip, tokenTip, bestPlacement, R, POS, LINES, AMBER, options, bonus, seeded, dailySeed, newGame, G, lamp, needs };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
